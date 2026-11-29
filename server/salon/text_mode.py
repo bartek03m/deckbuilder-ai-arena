@@ -2,6 +2,7 @@
 
 Run from the server folder with `python -m salon.text_mode --automaton cog --seed 7`.
 Add `--watch` to let two automata play each other and `--debug` to print the full state.
+`--player-hp` and `--enemy-hp` set the starting HP of each side.
 Colors are ANSI escape codes added around the text labels; `--no-color` turns them off.
 This module never imports gRPC code. It only formats text and calls the engine.
 """
@@ -40,7 +41,9 @@ AUTOMATA: dict[str, Callable[[int], Automaton]] = {"cog": Cog}
 DECK_ID = "starter"
 PLAYER_HP = 50
 ENEMY_HP = 30
+WATCH_HP = 30  # both sides start with equal HP in watch mode; the player side still moves first
 MAX_WATCH_ROUNDS = 200  # stops an automaton vs automaton battle that never ends
+INTERRUPTED_EXIT_CODE = 130  # 128 + SIGINT, the usual shell exit code after Ctrl+C
 MAX_SEED = 2**31 - 1
 MAX_CHOICE_DIGITS = 6  # longer input cannot be a valid action number
 SIDE_LABEL_WIDTH = 6
@@ -285,10 +288,10 @@ def _write_events(events: list[Event], write: Write, color: bool) -> None:
         write(f"  {format_event(event, color)}")
 
 
-def new_battle(seed: int) -> BattleState:
-    """Create a battle on the starter deck, with the same setup as the gRPC server."""
+def new_battle(seed: int, player_hp: int = PLAYER_HP, enemy_hp: int = ENEMY_HP) -> BattleState:
+    """Create a battle on the starter deck, by default with the same setup as the gRPC server."""
     return create_battle(
-        seed, load_deck(DECK_ID), load_deck(DECK_ID), player_hp=PLAYER_HP, enemy_hp=ENEMY_HP
+        seed, load_deck(DECK_ID), load_deck(DECK_ID), player_hp=player_hp, enemy_hp=enemy_hp
     )
 
 
@@ -341,15 +344,18 @@ def play(
     write: Write = print,
     debug: bool = False,
     color: bool = False,
+    player_hp: int = PLAYER_HP,
+    enemy_hp: int = ENEMY_HP,
 ) -> BattleResult:
     """Play a battle against an automaton.
 
     `read_line` is called with a prompt string and returns one line (like `input`).
     `color` adds ANSI codes to the printed text and never changes what the automaton sees.
+    `player_hp` and `enemy_hp` set the starting health of the two sides.
     Returns the result, which is ONGOING when the player quit or the input ended.
     """
     bot = create_automaton(automaton_name, seed)
-    state = new_battle(seed)
+    state = new_battle(seed, player_hp, enemy_hp)
     write(f"Seed: {seed}")
     write(f"Battle against {bot.name}. Type a number to act, q to quit.")
     while state.result == BattleResult.ONGOING:
@@ -374,15 +380,18 @@ def watch(
     write: Write = print,
     debug: bool = False,
     color: bool = False,
+    player_hp: int = WATCH_HP,
+    enemy_hp: int = WATCH_HP,
 ) -> BattleResult:
     """Let two automata of the same kind play each other, one per side.
 
     Each automaton sees only its own `Observation`. `debug` and `color` change the printed
-    text only. Returns ONGOING if the battle was stopped at MAX_WATCH_ROUNDS.
+    text only. `player_hp` and `enemy_hp` set the starting health, equal by default.
+    Returns ONGOING if the battle was stopped at MAX_WATCH_ROUNDS.
     """
     enemy_bot = create_automaton(automaton_name, seed)
     player_bot = create_automaton(automaton_name, seed + 1)
-    state = new_battle(seed)
+    state = new_battle(seed, player_hp, enemy_hp)
     write(f"Seed: {seed}")
     write(f"Watching {player_bot.name} (player) against {enemy_bot.name} (enemy).")
     while state.result == BattleResult.ONGOING and state.round <= MAX_WATCH_ROUNDS:
@@ -398,6 +407,17 @@ def watch(
     else:
         write(f"Battle over: the player side {state.result.value}.")
     return state.result
+
+
+def _positive_int(text: str) -> int:
+    """Parse a command line value as an integer greater than zero."""
+    try:
+        number = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid integer: '{text}'") from None
+    if number <= 0:
+        raise argparse.ArgumentTypeError(f"must be greater than 0, got {number}")
+    return number
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -420,6 +440,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--no-color", action="store_true", help="plain text without terminal colors"
+    )
+    parser.add_argument(
+        "--player-hp",
+        type=_positive_int,
+        default=None,
+        help=f"player starting HP (default {PLAYER_HP}, or {WATCH_HP} with --watch)",
+    )
+    parser.add_argument(
+        "--enemy-hp",
+        type=_positive_int,
+        default=None,
+        help=f"enemy starting HP (default {ENEMY_HP}, or {WATCH_HP} with --watch)",
     )
     return parser
 
@@ -452,6 +484,13 @@ def should_use_color(no_color_flag: bool) -> bool:
     return _enable_windows_virtual_terminal()
 
 
+def _hp_or_default(value: int | None, default: int) -> int:
+    """Return the HP given on the command line, or `default` when the flag was missing."""
+    if value is None:
+        return default
+    return value
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the text mode and return the process exit code."""
     parser = build_parser()
@@ -462,11 +501,32 @@ def main(argv: list[str] | None = None) -> int:
     color = should_use_color(args.no_color)
     try:
         if args.watch:
-            watch(seed, args.automaton, debug=args.debug, color=color)
+            player_hp = _hp_or_default(args.player_hp, WATCH_HP)
+            enemy_hp = _hp_or_default(args.enemy_hp, WATCH_HP)
+            watch(
+                seed,
+                args.automaton,
+                debug=args.debug,
+                color=color,
+                player_hp=player_hp,
+                enemy_hp=enemy_hp,
+            )
         else:
-            play(seed, args.automaton, debug=args.debug, color=color)
+            player_hp = _hp_or_default(args.player_hp, PLAYER_HP)
+            enemy_hp = _hp_or_default(args.enemy_hp, ENEMY_HP)
+            play(
+                seed,
+                args.automaton,
+                debug=args.debug,
+                color=color,
+                player_hp=player_hp,
+                enemy_hp=enemy_hp,
+            )
     except UnknownAutomatonError as error:
         parser.error(str(error))
+    except KeyboardInterrupt:
+        print("\nInterrupted.", file=sys.stderr)
+        return INTERRUPTED_EXIT_CODE
     return 0
 
 

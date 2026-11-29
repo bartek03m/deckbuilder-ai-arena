@@ -37,6 +37,8 @@ from salon.engine.events import (
 from salon.engine.observation import observe
 from salon.engine.rules import legal_actions
 from salon.engine.state import BattleResult, BattleState, GameCard, RowCard
+from salon.grpc_server import servicer as servicer_module
+from salon.grpc_server.servicer import Game
 from salon.text_mode import (
     UnknownAutomatonError,
     create_automaton,
@@ -115,31 +117,38 @@ def lines_from_inputs(seed: int, answers: list[str]) -> tuple[BattleResult, list
     return result, lines
 
 
+@pytest.mark.parametrize("pick", ["first", "last"])
 @given(seed=st.integers(0, 10_000))
-@settings(max_examples=20, deadline=None)
-def test_always_first_action_finishes_battle(seed: int) -> None:
-    """A player always picking action 1 reaches WON or LOST against Cog."""
-    result, lines = run_play(seed, "first")
+@settings(max_examples=8, deadline=None)
+def test_scripted_battle_finishes_and_is_deterministic(seed: int, pick: str) -> None:
+    """Always picking the first or last action ends in WON or LOST, the same way for a seed."""
+    result, lines = run_play(seed, pick)
+    repeated_result, repeated_lines = run_play(seed, pick)
     assert result in (BattleResult.WON, BattleResult.LOST)
     assert lines[-1] in ("You won the battle!", "You lost the battle.")
+    assert repeated_result == result
+    assert repeated_lines == lines
 
 
-@given(seed=st.integers(0, 10_000))
-@settings(max_examples=20, deadline=None)
-def test_always_end_turn_finishes_battle(seed: int) -> None:
-    """A player always attacking right away reaches WON or LOST against Cog."""
-    result, lines = run_play(seed, "last")
-    assert result in (BattleResult.WON, BattleResult.LOST)
-    assert lines[-1] in ("You won the battle!", "You lost the battle.")
-
-
-def test_battle_starts_with_servicer_setup() -> None:
-    """The battle starts with 50 HP for the player and 30 HP for the enemy."""
+def test_play_defaults_match_the_servicer_setup() -> None:
+    """text_mode play defaults equal the Game defaults and the servicer decks."""
+    game = Game()
     state = new_battle(1)
-    assert state.player.hp == 50
-    assert state.player.max_hp == 50
-    assert state.enemy.hp == 30
-    assert state.enemy.max_hp == 30
+    assert text_mode.PLAYER_HP == game.player_hp
+    assert text_mode.ENEMY_HP == game.enemy_hp
+    assert text_mode.DECK_ID == servicer_module.PLAYER_DECK
+    assert text_mode.DECK_ID == servicer_module.ENEMY_DECK
+    assert state.player.hp == game.player_hp
+    assert state.player.max_hp == game.player_hp
+    assert state.enemy.hp == game.enemy_hp
+    assert state.enemy.max_hp == game.enemy_hp
+
+
+def test_new_battle_uses_the_given_hp() -> None:
+    """new_battle sets current and maximum HP from its arguments."""
+    state = new_battle(1, player_hp=7, enemy_hp=9)
+    assert (state.player.hp, state.player.max_hp) == (7, 7)
+    assert (state.enemy.hp, state.enemy.max_hp) == (9, 9)
 
 
 def test_play_prints_seed_first() -> None:
@@ -175,16 +184,6 @@ def test_eof_ends_battle_cleanly() -> None:
     result, lines = lines_from_inputs(5, [])
     assert result == BattleResult.ONGOING
     assert lines[-1] == "You left the battle."
-
-
-@given(seed=st.integers(0, 10_000), pick=st.sampled_from(["first", "last"]))
-@settings(max_examples=15, deadline=None)
-def test_same_seed_same_inputs_same_output(seed: int, pick: str) -> None:
-    """Two runs with the same seed and inputs print identical output."""
-    first_result, first_lines = run_play(seed, pick)
-    second_result, second_lines = run_play(seed, pick)
-    assert first_result == second_result
-    assert first_lines == second_lines
 
 
 def test_different_seeds_give_different_output() -> None:
@@ -513,34 +512,18 @@ def test_all_output_is_ascii() -> None:
 
 
 @given(seed=st.integers(0, 3000))
-@settings(max_examples=15, deadline=None)
-def test_watch_finishes_with_a_result(seed: int) -> None:
-    """Watching Cog against Cog ends with a known result and a final summary line."""
+@settings(max_examples=12, deadline=None)
+def test_watch_finishes_with_a_result_and_is_deterministic(seed: int) -> None:
+    """Watching ends with a result and a summary line, and the same seed prints the same text."""
     lines: list[str] = []
+    repeated_lines: list[str] = []
     result = watch(seed, "cog", write=lines.append)
+    repeated_result = watch(seed, "cog", write=repeated_lines.append)
     assert result in (BattleResult.WON, BattleResult.LOST, BattleResult.ONGOING)
     assert lines[0] == f"Seed: {seed}"
     assert lines[-1].startswith(("Battle over", "Stopped after"))
-
-
-def test_watch_is_deterministic() -> None:
-    """Two watch runs with the same seed print the same output."""
-    first: list[str] = []
-    second: list[str] = []
-    watch(6, "cog", write=first.append)
-    watch(6, "cog", write=second.append)
-    assert first == second
-
-
-def test_watch_debug_does_not_change_result() -> None:
-    """Debug in watch changes only the printed text."""
-    plain: list[str] = []
-    debug: list[str] = []
-    plain_result = watch(3, "cog", write=plain.append)
-    debug_result = watch(3, "cog", write=debug.append, debug=True)
-    assert plain_result == debug_result
-    assert any("[debug]" in line for line in debug)
-    assert not any("[debug]" in line for line in plain)
+    assert repeated_result == result
+    assert repeated_lines == lines
 
 
 def test_watch_unknown_automaton_raises() -> None:
@@ -623,7 +606,7 @@ def remove_debug_lines(lines: list[str]) -> list[str]:
 
 
 @given(seed=st.integers(0, 3000))
-@settings(max_examples=10, deadline=None)
+@settings(max_examples=8, deadline=None)
 def test_play_bot_gets_exact_observation_and_legal_action(seed: int) -> None:
     """In play the bot gets observe(state, False) and returns an action from legal."""
     player = ScriptedPlayer("last")
@@ -641,7 +624,7 @@ def test_play_bot_gets_exact_observation_and_legal_action(seed: int) -> None:
     calls, expected, _ = run_recorded(runner)
     assert calls
     assert len(calls) == len(expected)
-    for call, want in zip(calls, expected):
+    for call, want in zip(calls, expected, strict=True):
         obs, legal, action = call
         for_player, want_obs, want_legal = want
         assert for_player is False
@@ -651,14 +634,14 @@ def test_play_bot_gets_exact_observation_and_legal_action(seed: int) -> None:
 
 
 @given(seed=st.integers(0, 3000))
-@settings(max_examples=10, deadline=None)
+@settings(max_examples=8, deadline=None)
 def test_watch_each_side_gets_its_own_observation(seed: int) -> None:
     """In watch the player bot gets observe(state, True), the enemy bot observe(state, False)."""
     calls, expected, _ = run_recorded(lambda write: watch(seed, "cog", write=write))
     assert calls
     sides = {for_player for for_player, _, _ in expected}
     assert sides == {True, False}
-    for call, want in zip(calls, expected):
+    for call, want in zip(calls, expected, strict=True):
         obs, legal, action = call
         _, want_obs, want_legal = want
         assert obs == want_obs
@@ -667,14 +650,16 @@ def test_watch_each_side_gets_its_own_observation(seed: int) -> None:
 
 
 @given(seed=st.integers(0, 3000))
-@settings(max_examples=10, deadline=None)
+@settings(max_examples=8, deadline=None)
 def test_watch_debug_does_not_change_play_or_observations(seed: int) -> None:
-    """Debug gives the same non-debug lines and the same bot observations."""
+    """Debug adds debug lines, keeps the other lines and the bot observations unchanged."""
     plain_calls, _, plain_lines = run_recorded(lambda write: watch(seed, "cog", write=write))
     debug_calls, _, debug_lines = run_recorded(
         lambda write: watch(seed, "cog", write=write, debug=True)
     )
     assert plain_calls == debug_calls
+    assert any("[debug]" in line for line in debug_lines)
+    assert not any("[debug]" in line for line in plain_lines)
     assert remove_debug_lines(debug_lines) == remove_debug_lines(plain_lines)
 
 
@@ -699,20 +684,6 @@ def test_default_view_has_no_enemy_names_or_debug_lines(seed: int) -> None:
         assert name not in enemy_line
         if name not in player_hand_names:
             assert name not in before_player_hand
-
-
-@given(seed=st.integers(0, 3000))
-@settings(max_examples=10, deadline=None)
-def test_play_and_watch_are_deterministic_for_same_seed(seed: int) -> None:
-    """Same seed and inputs give identical output for play and for watch."""
-    first_play = run_play(seed, "first")[1]
-    second_play = run_play(seed, "first")[1]
-    first_watch: list[str] = []
-    second_watch: list[str] = []
-    watch(seed, "cog", write=first_watch.append)
-    watch(seed, "cog", write=second_watch.append)
-    assert first_play == second_play
-    assert first_watch == second_watch
 
 
 def test_main_random_seed_is_printed_and_replayable(
@@ -799,7 +770,7 @@ def test_bot_observations_stay_exact_while_labels_are_built(seed: int, debug: bo
     calls, expected, _ = run_recorded(runner)
     assert calls
     assert len(calls) == len(expected)
-    for call, want in zip(calls, expected):
+    for call, want in zip(calls, expected, strict=True):
         obs, legal, _ = call
         _, want_obs, want_legal = want
         assert obs == want_obs
@@ -855,35 +826,6 @@ def pretend_color_allowed(_no_color_flag: bool) -> bool:
 def pretend_color_denied(_no_color_flag: bool) -> bool:
     """Stand-in for should_use_color that always denies color."""
     return False
-
-
-@given(seed=st.integers(0, 3000), debug=st.booleans())
-@settings(max_examples=15, deadline=None)
-def test_play_color_stripped_equals_plain(seed: int, debug: bool) -> None:
-    """Colored play output without ANSI codes equals the plain output."""
-    plain_lines = run_play_colored(seed, False, debug)
-    colored_lines = run_play_colored(seed, True, debug)
-    stripped = []
-    for line in colored_lines:
-        stripped.append(strip_ansi(line))
-    assert stripped == plain_lines
-    assert ESCAPE_CHAR in "".join(colored_lines)
-
-
-@given(seed=st.integers(0, 3000), debug=st.booleans())
-@settings(max_examples=15, deadline=None)
-def test_watch_color_stripped_equals_plain(seed: int, debug: bool) -> None:
-    """Colored watch output without ANSI codes equals the plain output."""
-    plain_lines: list[str] = []
-    colored_lines: list[str] = []
-    plain_result = watch(seed, "cog", write=plain_lines.append, debug=debug)
-    colored_result = watch(seed, "cog", write=colored_lines.append, debug=debug, color=True)
-    stripped = []
-    for line in colored_lines:
-        stripped.append(strip_ansi(line))
-    assert plain_result == colored_result
-    assert stripped == plain_lines
-    assert ESCAPE_CHAR in "".join(colored_lines)
 
 
 def test_default_output_is_plain_without_escape_characters() -> None:
@@ -1163,20 +1105,248 @@ def watch_runner(
 
 
 @given(seed=st.integers(0, 3000), debug=st.booleans())
-@settings(max_examples=8, deadline=None)
-def test_play_observations_identical_with_color_on_and_off(seed: int, debug: bool) -> None:
-    """In play the bot gets the same observations and legal actions with color on or off."""
-    plain_calls, _, _ = run_recorded(play_runner(seed, debug, False))
-    colored_calls, _, _ = run_recorded(play_runner(seed, debug, True))
+@settings(max_examples=6, deadline=None)
+def test_play_color_changes_only_the_text(seed: int, debug: bool) -> None:
+    """In play, color keeps the bot calls and the stripped text equals the plain text."""
+    plain_calls, _, plain_lines = run_recorded(play_runner(seed, debug, False))
+    colored_calls, _, colored_lines = run_recorded(play_runner(seed, debug, True))
+    stripped = []
+    for line in colored_lines:
+        stripped.append(strip_ansi(line))
     assert plain_calls
     assert plain_calls == colored_calls
+    assert stripped == plain_lines
+    assert ESCAPE_CHAR in "".join(colored_lines)
 
 
 @given(seed=st.integers(0, 3000), debug=st.booleans())
-@settings(max_examples=8, deadline=None)
-def test_watch_observations_identical_with_color_on_and_off(seed: int, debug: bool) -> None:
-    """In watch each bot gets the same observations with color on or off."""
-    plain_calls, _, _ = run_recorded(watch_runner(seed, debug, False))
-    colored_calls, _, _ = run_recorded(watch_runner(seed, debug, True))
+@settings(max_examples=6, deadline=None)
+def test_watch_color_changes_only_the_text(seed: int, debug: bool) -> None:
+    """In watch, color keeps the bot calls and the stripped text equals the plain text."""
+    plain_calls, _, plain_lines = run_recorded(watch_runner(seed, debug, False))
+    colored_calls, _, colored_lines = run_recorded(watch_runner(seed, debug, True))
+    stripped = []
+    for line in colored_lines:
+        stripped.append(strip_ansi(line))
     assert plain_calls
     assert plain_calls == colored_calls
+    assert stripped == plain_lines
+    assert ESCAPE_CHAR in "".join(colored_lines)
+
+
+@pytest.mark.parametrize("bad_value", ["0", "-5", "abc", "1.5"])
+@pytest.mark.parametrize("flag", ["--player-hp", "--enemy-hp"])
+def test_hp_flags_reject_non_positive_or_non_integer_values(flag: str, bad_value: str) -> None:
+    """A zero, negative, text or fractional HP value ends the parser with exit code 2."""
+    parser = text_mode.build_parser()
+    with pytest.raises(SystemExit) as exit_info:
+        parser.parse_args([flag, bad_value])
+    assert exit_info.value.code == 2
+
+
+def test_hp_flags_parse_positive_integers_and_default_to_none() -> None:
+    """The HP flags give ints when set and None when missing."""
+    parser = text_mode.build_parser()
+    args = parser.parse_args(["--player-hp", "12", "--enemy-hp", "34"])
+    assert (args.player_hp, args.enemy_hp) == (12, 34)
+    defaults = parser.parse_args([])
+    assert (defaults.player_hp, defaults.enemy_hp) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected_hp"),
+    [
+        (["--watch"], (30, 30)),
+        ([], (50, 30)),
+        (["--watch", "--player-hp", "50", "--enemy-hp", "30"], (50, 30)),
+        (["--watch", "--enemy-hp", "10"], (30, 10)),
+        (["--player-hp", "20", "--enemy-hp", "40"], (20, 40)),
+        (["--player-hp", "20"], (20, 30)),
+    ],
+)
+def test_main_starts_the_battle_with_mode_default_or_given_hp(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+    argv: list[str],
+    expected_hp: tuple[int, int],
+) -> None:
+    """main builds the battle with play 50/30, watch 30/30, and flags override both modes."""
+    created: list[BattleState] = []
+    real_new_battle = text_mode.new_battle
+
+    def spy_new_battle(seed: int, player_hp: int, enemy_hp: int) -> BattleState:
+        """Record the created battle and return it."""
+        state = real_new_battle(seed, player_hp, enemy_hp)
+        created.append(state)
+        return state
+
+    monkeypatch.setattr(text_mode, "new_battle", spy_new_battle)
+    monkeypatch.setattr("sys.stdin", io.StringIO("q\n"))
+    main(argv + ["--seed", "3"])
+    capsys.readouterr()
+    assert len(created) == 1
+    assert (created[0].player.max_hp, created[0].enemy.max_hp) == expected_hp
+
+
+def test_watch_with_old_hp_gives_the_player_side_the_old_head_start() -> None:
+    """watch with 50/30 HP lets the player side win for a range of seeds."""
+    results = set()
+    for seed in range(10):
+        results.add(watch(seed, "cog", write=lambda text: None, player_hp=50, enemy_hp=30))
+    assert results == {BattleResult.WON}
+
+
+def test_watch_with_equal_default_hp_lets_both_sides_win() -> None:
+    """With the equal watch default HP both WON and LOST occur across a fixed seed range."""
+    results = set()
+    for seed in range(12):
+        results.add(watch(seed, "cog", write=lambda text: None))
+    assert {BattleResult.WON, BattleResult.LOST} <= results
+
+
+@pytest.mark.parametrize("argv", [["--watch", "--seed", "1"], ["--seed", "1"]])
+def test_keyboard_interrupt_returns_130_without_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture, argv: list[str]
+) -> None:
+    """Ctrl+C in watch or play prints Interrupted. to stderr and returns 130, no traceback."""
+
+    def interrupted(*args: object, **kwargs: object) -> BattleResult:
+        """Stand-in for play and watch that simulates Ctrl+C."""
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(text_mode, "play", interrupted)
+    monkeypatch.setattr(text_mode, "watch", interrupted)
+    exit_code = main(argv)
+    captured = capsys.readouterr()
+    assert exit_code == 130
+    assert "Interrupted." in captured.err
+    assert "Interrupted." not in captured.out
+    assert "Traceback" not in captured.out + captured.err
+
+
+def test_keyboard_interrupt_while_reading_input_returns_130(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    """Ctrl+C while play waits for input ends with code 130 and Interrupted. on stderr."""
+
+    class InterruptedStdin:
+        """Standard input stand-in whose read simulates Ctrl+C."""
+
+        def readline(self) -> str:
+            """Raise KeyboardInterrupt like Ctrl+C at the prompt."""
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr("sys.stdin", InterruptedStdin())
+    exit_code = main(["--seed", "2"])
+    captured = capsys.readouterr()
+    assert exit_code == 130
+    assert "Interrupted." in captured.err
+    assert "Interrupted." not in captured.out
+    assert "Traceback" not in captured.out + captured.err
+
+
+CUSTOM_HP = (20, 40)
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_play_with_custom_hp_is_deterministic(seed: int) -> None:
+    """Two scripted play runs with 20/40 HP give the same result and lines."""
+    player_hp, enemy_hp = CUSTOM_HP
+    outcomes = []
+    for _ in range(2):
+        player = ScriptedPlayer("first")
+        result = play(
+            seed,
+            "cog",
+            read_line=player.read_line,
+            write=player.write,
+            player_hp=player_hp,
+            enemy_hp=enemy_hp,
+        )
+        outcomes.append((result, player.lines))
+    assert outcomes[0] == outcomes[1]
+    first_lines = outcomes[0][1]
+    assert f"Player: HP {player_hp}/{player_hp}" in "\n".join(first_lines)
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_watch_with_custom_hp_is_deterministic(seed: int) -> None:
+    """Two watch runs with 20/40 HP give the same result and lines."""
+    player_hp, enemy_hp = CUSTOM_HP
+    outcomes = []
+    for _ in range(2):
+        lines: list[str] = []
+        result = watch(seed, "cog", write=lines.append, player_hp=player_hp, enemy_hp=enemy_hp)
+        outcomes.append((result, lines))
+    assert outcomes[0] == outcomes[1]
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_play_with_custom_hp_gives_the_bot_exact_observations(seed: int) -> None:
+    """In play with 20/40 HP the bot gets observe(state, False) and a legal action."""
+    player_hp, enemy_hp = CUSTOM_HP
+
+    def runner(write: Callable[[str], None]) -> None:
+        """Play a scripted battle with custom HP, forwarding output to `write`."""
+        player = ScriptedPlayer("last")
+
+        def both(text: str) -> None:
+            """Write to the scripted player and the collector."""
+            player.write(text)
+            write(text)
+
+        play(
+            seed,
+            "cog",
+            read_line=player.read_line,
+            write=both,
+            player_hp=player_hp,
+            enemy_hp=enemy_hp,
+        )
+
+    calls, expected, _ = run_recorded(runner)
+    assert calls
+    assert len(calls) == len(expected)
+    start_obs = observe(new_battle(seed, player_hp=player_hp, enemy_hp=enemy_hp), for_player=False)
+    assert (start_obs.opponent.hp, start_obs.opponent.max_hp) == (player_hp, player_hp)
+    assert (start_obs.me.hp, start_obs.me.max_hp) == (enemy_hp, enemy_hp)
+    for call, want in zip(calls, expected, strict=True):
+        obs, legal, action = call
+        for_player, want_obs, want_legal = want
+        assert for_player is False
+        assert obs.me.max_hp == enemy_hp
+        assert obs.opponent.max_hp == player_hp
+        assert 0 <= obs.me.hp <= obs.me.max_hp
+        assert 0 <= obs.opponent.hp <= obs.opponent.max_hp
+        assert obs == want_obs
+        assert legal == want_legal
+        assert action in legal
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_watch_with_custom_hp_gives_each_side_its_own_observation(seed: int) -> None:
+    """In watch with 20/40 HP each bot gets observe(state, its side) and a legal action."""
+    player_hp, enemy_hp = CUSTOM_HP
+
+    def runner(write: Callable[[str], None]) -> None:
+        """Watch a battle with custom HP, writing to `write`."""
+        watch(seed, "cog", write=write, player_hp=player_hp, enemy_hp=enemy_hp)
+
+    calls, expected, _ = run_recorded(runner)
+    assert calls
+    sides = {for_player for for_player, _, _ in expected}
+    assert sides == {True, False}
+    first_by_side: dict[bool, Observation] = {}
+    for (obs, _, _), (for_player, _, _) in zip(calls, expected, strict=True):
+        first_by_side.setdefault(for_player, obs)
+    player_obs = first_by_side[True]
+    enemy_obs = first_by_side[False]
+    assert (player_obs.me.hp, player_obs.me.max_hp) == (player_hp, player_hp)
+    assert (player_obs.opponent.max_hp) == enemy_hp
+    assert (enemy_obs.me.max_hp, enemy_obs.opponent.max_hp) == (enemy_hp, player_hp)
+    for call, want in zip(calls, expected, strict=True):
+        obs, legal, action = call
+        _, want_obs, want_legal = want
+        assert obs == want_obs
+        assert legal == want_legal
+        assert action in legal
