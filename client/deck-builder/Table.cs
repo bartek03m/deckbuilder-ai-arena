@@ -12,12 +12,14 @@ public partial class Table : Control
 {
 	// CARD SCENE
 	[Export] public PackedScene CardScene { get; set; }
+	[Export] public PackedScene BattleEndScreenScene { get; set; }
 	// SERVER
 	[Export] public bool UseMock {  get; set; } = true;
 	[Export] public string ServerAddress { get; set; } = "http://127.0.0.1:50051";
 
 	// Pause after each event so the player can follow what happens
 	[Export] public float EventDelay { get; set;} = 0.3f;
+	[Export] public float EndScreenDelay { get; set; } = 0.6f;
 
 	//Emitted when the BattleEnded event is played
 	[Signal] public delegate void BattleFinishedEventHandler(int result);
@@ -43,16 +45,13 @@ public partial class Table : Control
 	private HBoxContainer _enemyHandContainer;
 	private HBoxContainer _rowContainer;
 
-	// PLAYER PREVIEW STATS
-	private Label _damagePreviewLabel;
-	private Label _shieldPreviewLabel;
-	private Label _drawPreviewLabel;
-
 	// SESSION
 	private IGameService _service;
 	private string _sessionId = "";
 	private EventQueue _events;
 	private bool _battleOver;
+	private bool _endScreenShown;
+	private BattleEndScreen _battleEndScreen;
 
 	public bool IsBusy => _events?.IsBusy ?? false;
 	public bool IsBattleOver => _battleOver;
@@ -68,6 +67,7 @@ public partial class Table : Control
 	public override async void _Ready()
 	{
 		CardScene ??= GD.Load<PackedScene>("res://card.tscn");
+		BattleEndScreenScene ??= GD.Load<PackedScene>("res://battle_end_screen.tscn");
 
 		_playerHpLabel       = GetNode<Label>("BottomBar/PlayerStats/StatsVBox/HpLabel");
 		_playerShieldLabel   = GetNode<Label>("BottomBar/PlayerStats/StatsVBox/ShieldLabel");
@@ -90,6 +90,10 @@ public partial class Table : Control
 
 		_events = new EventQueue(PlayEventAsync, UpdateState);
 		_events.Idle += RefreshInput;
+
+		_battleEndScreen = BattleEndScreenScene.Instantiate<BattleEndScreen>();
+		AddChild(_battleEndScreen);
+		_battleEndScreen.PlayAgainPressed += OnPlayAgainPressed;
 
 		// SERVICE: mock (no Python) or real gRPC server
 		_service = UseMock ? new MockGameService() : new GrpcGameService(ServerAddress);
@@ -188,7 +192,26 @@ public partial class Table : Control
 		UpdateStats(state);
 		UpdateCards(state);
 		RefreshInput();
+
+		if (_battleOver && !_endScreenShown)
+		{
+			_endScreenShown = true;
+			ShowEndScreenAfterDelayAsync(state);
+		}
 	}
+
+	private async void ShowEndScreenAfterDelayAsync(BattleState state)
+	{
+		if (EndScreenDelay > 0)
+			await ToSignal(GetTree().CreateTimer(EndScreenDelay), SceneTreeTimer.SignalName.Timeout);
+
+		if (!IsInstanceValid(this) || !_battleOver)
+			return;
+
+		_battleEndScreen.ShowResult(state.Result, state);
+	}
+
+	private void OnPlayAgainPressed() => GetTree().ReloadCurrentScene();
 
 	// PLAY ONE EVENT
 	private async Task PlayEventAsync(ProtoEvent e)
