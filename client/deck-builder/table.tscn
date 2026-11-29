@@ -22,7 +22,7 @@ grow_vertical = 2
 color = Color(0.30659318, 0.21149965, 0.1419322, 1)
 
 [node name="TopBar" type="HBoxContainer" parent="." unique_id=1013867767]
-custom_minimum_size = Vector2(0, 120)
+custom_minimum_size = Vector2(0, 162)
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
@@ -79,15 +79,13 @@ vertical_alignment = 1
 
 [node name="MiddleArea" type="Control" parent="." unique_id=1411626141]
 layout_mode = 1
-anchor_top = 0.24382716
-anchor_right = 0.9982639
+anchors_preset = 15
+anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -38.0
-offset_right = 2.0
+offset_top = 170.0
 offset_bottom = -220.0
 grow_horizontal = 2
 grow_vertical = 2
-offset_transform_enabled = true
 
 [node name="RowContainer" type="HBoxContainer" parent="MiddleArea" unique_id=1858768616]
 layout_mode = 1
@@ -98,6 +96,7 @@ offset_left = 105.0
 offset_right = -108.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_constants/separation = 20
 alignment = 1
 
 [node name="DeckPile" type="Button" parent="MiddleArea" unique_id=272336340]
@@ -134,17 +133,14 @@ text = "Discard Pile
 [node name="AttackButton" type="Button" parent="MiddleArea" unique_id=434076438]
 custom_minimum_size = Vector2(120, 50)
 layout_mode = 1
-anchors_preset = 6
+anchors_preset = 1
 anchor_left = 1.0
-anchor_top = 0.5
 anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -136.0
-offset_top = -57.0
+offset_left = -144.0
+offset_top = 24.0
 offset_right = -16.0
-offset_bottom = -7.0
+offset_bottom = 78.0
 grow_horizontal = 0
-grow_vertical = 2
 text = "ATTACK!"
 
 [node name="BottomBar" type="HBoxContainer" parent="." unique_id=569703802]
@@ -187,7 +183,7 @@ vertical_alignment = 1
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 13
-theme_override_constants/separation = 10
+theme_override_constants/separation = 20
 alignment = 1
 
 [node name="TurnPreview" type="PanelContainer" parent="BottomBar" unique_id=494859583]
