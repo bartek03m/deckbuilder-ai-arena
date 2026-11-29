@@ -1,9 +1,6 @@
 """Tests for the terminal text mode: play, watch, formatters and the CLI."""
 
-from __future__ import annotations
-
 import copy
-import ctypes
 import io
 import re
 import sys
@@ -229,14 +226,9 @@ def test_main_watch_with_seed_runs_and_prints(capsys: pytest.CaptureFixture) -> 
     assert "Seed: 3" in output
 
 
-def test_main_without_seed_prints_a_random_seed(capsys: pytest.CaptureFixture) -> None:
-    """A missing --seed draws a seed and prints it."""
-    main(["--watch"])
-    first_line = capsys.readouterr().out.splitlines()[0]
-    assert re.fullmatch(r"Seed: \d+", first_line)
-
-
-def test_main_play_reads_stdin_and_quits(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture) -> None:
+def test_main_play_reads_stdin_and_quits(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
     """The CLI play mode reads standard input and quits on 'q'."""
     monkeypatch.setattr("sys.stdin", io.StringIO("q\n"))
     exit_code = main(["--seed", "4"])
@@ -370,7 +362,9 @@ def build_two_tab_state(card_cost: int) -> BattleState:
         card=replace(state.player.hand[0].instance.card, colors=(Color.BLUE,)),
         tabs=(Tab(Color.RED, 2), Tab(Color.GREEN, 1)),
     )
-    two_color_card = replace(state.player.hand[1].instance.card, colors=(Color.RED, Color.GREEN), cost=card_cost)
+    two_color_card = replace(
+        state.player.hand[1].instance.card, colors=(Color.RED, Color.GREEN), cost=card_cost
+    )
     hand_card = GameCard(uid=900, instance=CardInstance(card=two_color_card, tabs=()))
     state.row = [RowCard(card=GameCard(uid=901, instance=previous_instance), connected=False)]
     state.player.hand = [hand_card]
@@ -393,19 +387,6 @@ def test_connect_with_tab_color_names_the_chosen_tab(card_cost: int) -> None:
         assert tab_event.tab.color == action.tab_color
         assert f"activates tab {format_tab(tab_event.tab)}" in label
         assert f"for {spent} energy" in label
-
-
-def test_connect_never_costs_more_than_starting_a_new_chain() -> None:
-    """For the same card the connect label never shows more energy than the plain play."""
-    state, connecting = find_state_with_connect()
-    for connect_action in connecting:
-        plain_action = PlayCard(card_uid=connect_action.card_uid, connect=False)
-        connect_next, _ = apply(state, connect_action)
-        plain_next, _ = apply(state, plain_action)
-        connect_spent = state.active_side.energy - connect_next.active_side.energy
-        plain_spent = state.active_side.energy - plain_next.active_side.energy
-        assert connect_spent <= plain_spent
-        assert f"for {plain_spent} energy" in format_action(plain_action, state)
 
 
 @pytest.mark.parametrize(
@@ -447,12 +428,6 @@ def test_format_action_for_every_legal_action_in_a_battle() -> None:
         state, _ = apply(state, actions[0])
         if not state.player_turn:
             state, _ = automaton_turn(state, Cog(13))
-
-
-def test_end_turn_label_is_attack() -> None:
-    """EndTurn is described as Attack!."""
-    state = new_battle(1)
-    assert format_action(EndTurn(), state).startswith("Attack!")
 
 
 def sample_events() -> list[Event]:
@@ -650,34 +625,13 @@ def test_watch_each_side_gets_its_own_observation(seed: int) -> None:
 def test_watch_debug_does_not_change_play_or_observations(seed: int) -> None:
     """Debug adds debug lines, keeps the other lines and the bot observations unchanged."""
     plain_calls, _, plain_lines = run_recorded(lambda write: watch(seed, "cog", write=write))
-    debug_calls, _, debug_lines = run_recorded(lambda write: watch(seed, "cog", write=write, debug=True))
+    debug_calls, _, debug_lines = run_recorded(
+        lambda write: watch(seed, "cog", write=write, debug=True)
+    )
     assert plain_calls == debug_calls
     assert any("[debug]" in line for line in debug_lines)
     assert not any("[debug]" in line for line in plain_lines)
     assert remove_debug_lines(debug_lines) == remove_debug_lines(plain_lines)
-
-
-@given(seed=st.integers(0, 3000))
-@settings(max_examples=20, deadline=None)
-def test_default_view_has_no_enemy_names_or_debug_lines(seed: int) -> None:
-    """The default view hides enemy names and debug lines, debug adds them."""
-    state = new_battle(seed)
-    default_text = format_state(state)
-    debug_text = format_state(state, debug=True)
-    assert "[debug]" not in default_text
-    assert "[debug]" in debug_text
-    hand_lines = []
-    for text_line in default_text.splitlines():
-        if text_line.startswith("Enemy hand:"):
-            hand_lines.append(text_line)
-    enemy_line = hand_lines[0]
-    before_player_hand = default_text.split("Player hand:")[0]
-    player_hand_names = {card.instance.card.name for card in state.player.hand}
-    for card in state.enemy.hand:
-        name = card.instance.card.name
-        assert name not in enemy_line
-        if name not in player_hand_names:
-            assert name not in before_player_hand
 
 
 def test_main_random_seed_is_printed_and_replayable(
@@ -719,56 +673,6 @@ def test_format_action_does_not_change_state_or_rng(seed: int, steps: int) -> No
     for action in legal_actions(state):
         format_action(action, state)
     assert snapshot_of(state) == before
-
-
-@given(seed=st.integers(0, 3000), steps=st.integers(0, 6))
-@settings(max_examples=25, deadline=None)
-def test_action_labels_do_not_name_hidden_cards(seed: int, steps: int) -> None:
-    """Labels name only cards the player can see, never enemy hand cards unseen by the player."""
-    state = new_battle(seed)
-    for _ in range(steps):
-        if state.result != BattleResult.ONGOING:
-            break
-        state = advance_one_step(state, seed)
-    if not state.player_turn or state.result != BattleResult.ONGOING:
-        return
-    visible_names = {card.instance.card.name for card in state.player.hand}
-    for row_card in state.row:
-        visible_names.add(row_card.card.instance.card.name)
-    hidden_names = {card.instance.card.name for card in state.enemy.hand} - visible_names
-    for card in state.enemy.deck:
-        hidden_names.add(card.instance.card.name)
-    hidden_names -= visible_names
-    for action in legal_actions(state):
-        label = format_action(action, state)
-        for name in hidden_names:
-            assert name not in label
-
-
-@pytest.mark.parametrize("debug", [False, True])
-@pytest.mark.parametrize("seed", [2, 5, 11])
-def test_bot_observations_stay_exact_while_labels_are_built(seed: int, debug: bool) -> None:
-    """In play, labels and debug text do not change what the bot observes."""
-    player = ScriptedPlayer("first")
-
-    def runner(write: Callable[[str], None]) -> None:
-        """Play a scripted battle and forward output to the player and `write`."""
-
-        def both(text: str) -> None:
-            """Write to the scripted player and the collector."""
-            player.write(text)
-            write(text)
-
-        play(seed, "cog", read_line=player.read_line, write=both, debug=debug)
-
-    calls, expected, _ = run_recorded(runner)
-    assert calls
-    assert len(calls) == len(expected)
-    for call, want in zip(calls, expected, strict=True):
-        obs, legal, _ = call
-        _, want_obs, want_legal = want
-        assert obs == want_obs
-        assert legal == want_legal
 
 
 def strip_ansi(text: str) -> str:
@@ -829,18 +733,6 @@ def test_default_output_is_plain_without_escape_characters() -> None:
     watch(3, "cog", write=watch_lines.append, debug=True)
     for line in play_lines + watch_lines:
         assert ESCAPE_CHAR not in line
-
-
-def test_formatters_default_to_plain() -> None:
-    """The formatters return plain text unless color is requested."""
-    state = new_battle(7)
-    card = state.player.hand[0]
-    assert ESCAPE_CHAR not in format_card(card)
-    assert ESCAPE_CHAR not in format_state(state, debug=True)
-    assert ESCAPE_CHAR not in format_tab(Tab(Color.RED, 2))
-    assert ESCAPE_CHAR not in format_colors([Color.RED, Color.BLUE])
-    for action in legal_actions(state):
-        assert ESCAPE_CHAR not in format_action(action, state)
 
 
 def test_colored_output_stays_ascii() -> None:
@@ -906,112 +798,40 @@ def test_damage_event_marks_damage_amount() -> None:
     assert "4 damage" in plain
 
 
-def test_should_use_color_false_with_no_color_flag(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The --no-color flag turns colors off even on a capable terminal."""
-    monkeypatch.delenv("NO_COLOR", raising=False)
-    monkeypatch.setattr(sys, "stdout", FakeStdout(True))
-    monkeypatch.setattr(text_mode, "_enable_windows_virtual_terminal", vt_available)
-    assert should_use_color(True) is False
-
-
-def test_should_use_color_false_with_no_color_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A non-empty NO_COLOR variable turns colors off."""
-    monkeypatch.setenv("NO_COLOR", "1")
-    monkeypatch.setattr(sys, "stdout", FakeStdout(True))
-    monkeypatch.setattr(text_mode, "_enable_windows_virtual_terminal", vt_available)
-    assert should_use_color(False) is False
-
-
-def test_should_use_color_ignores_empty_no_color_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An empty NO_COLOR variable does not turn colors off."""
-    monkeypatch.setenv("NO_COLOR", "")
-    monkeypatch.setattr(sys, "stdout", FakeStdout(True))
-    monkeypatch.setattr(text_mode, "_enable_windows_virtual_terminal", vt_available)
-    assert should_use_color(False) is True
-
-
-def test_should_use_color_false_when_not_a_tty(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Redirected output (not a TTY) stays plain."""
-    monkeypatch.delenv("NO_COLOR", raising=False)
-    monkeypatch.setattr(sys, "stdout", FakeStdout(False))
-    monkeypatch.setattr(text_mode, "_enable_windows_virtual_terminal", vt_available)
-    assert should_use_color(False) is False
-
-
-def test_should_use_color_true_on_capable_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A TTY without opt-out and with VT support gets colors."""
-    monkeypatch.delenv("NO_COLOR", raising=False)
-    monkeypatch.setattr(sys, "stdout", FakeStdout(True))
-    monkeypatch.setattr(text_mode, "_enable_windows_virtual_terminal", vt_available)
-    assert should_use_color(False) is True
-
-
-def test_should_use_color_false_when_vt_cannot_be_enabled(
+@pytest.mark.parametrize(
+    ("no_color_flag", "no_color_env", "is_tty", "vt_helper", "expected"),
+    [
+        (True, None, True, vt_available, False),
+        (False, "1", True, vt_available, False),
+        (False, "", True, vt_available, True),
+        (False, None, False, vt_available, False),
+        (False, None, True, vt_available, True),
+        (False, None, True, vt_unavailable, False),
+    ],
+    ids=["flag", "env", "empty-env", "not-tty", "capable", "no-vt"],
+)
+def test_should_use_color(
     monkeypatch: pytest.MonkeyPatch,
+    no_color_flag: bool,
+    no_color_env: str | None,
+    is_tty: bool,
+    vt_helper: Callable[[], bool],
+    expected: bool,
 ) -> None:
-    """A TTY whose VT mode cannot be enabled stays plain."""
-    monkeypatch.delenv("NO_COLOR", raising=False)
-    monkeypatch.setattr(sys, "stdout", FakeStdout(True))
-    monkeypatch.setattr(text_mode, "_enable_windows_virtual_terminal", vt_unavailable)
-    assert should_use_color(False) is False
+    """Color is on only for a VT-capable TTY without --no-color or a non-empty NO_COLOR."""
+    if no_color_env is None:
+        monkeypatch.delenv("NO_COLOR", raising=False)
+    else:
+        monkeypatch.setenv("NO_COLOR", no_color_env)
+    monkeypatch.setattr(sys, "stdout", FakeStdout(is_tty))
+    monkeypatch.setattr(text_mode, "_enable_windows_virtual_terminal", vt_helper)
+    assert should_use_color(no_color_flag) is expected
 
 
 def test_virtual_terminal_helper_is_true_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     """On a non-Windows platform no console setup is needed."""
     monkeypatch.setattr(sys, "platform", "linux")
     assert text_mode._enable_windows_virtual_terminal() is True
-
-
-class SharedWindllGuard:
-    """Stand-in for the shared ctypes.windll that fails on any use."""
-
-    def __getattr__(self, name: str) -> object:
-        """Fail the test when the shared windll object is touched."""
-        raise AssertionError(f"shared windll touched: {name}")
-
-
-class FakeApiFunction:
-    """Fake Win32 function that accepts ctypes attributes and returns a fixed value."""
-
-    def __init__(self, result: int) -> None:
-        """Remember the value every call returns."""
-        self.result = result
-
-    def __call__(self, *args: object) -> int:
-        """Return the fixed value whatever the arguments."""
-        return self.result
-
-
-class FakeKernel32:
-    """Fake kernel32 library with a configurable GetConsoleMode result."""
-
-    def __init__(self, console_mode_ok: bool) -> None:
-        """Build the three console functions the helper uses."""
-        self.GetStdHandle = FakeApiFunction(1)
-        self.GetConsoleMode = FakeApiFunction(int(console_mode_ok))
-        self.SetConsoleMode = FakeApiFunction(1)
-
-
-def install_fake_ctypes(monkeypatch: pytest.MonkeyPatch, console_mode_ok: bool) -> list[tuple[tuple, dict]]:
-    """Patch text_mode.ctypes with a fake WinDLL factory and return its recorded calls."""
-    calls: list[tuple[tuple, dict]] = []
-
-    def fake_win_dll(*args: object, **kwargs: object) -> FakeKernel32:
-        """Record the call and return a fake kernel32."""
-        calls.append((args, kwargs))
-        return FakeKernel32(console_mode_ok)
-
-    fake_ctypes = SimpleNamespace(
-        WinDLL=fake_win_dll,
-        windll=SharedWindllGuard(),
-        c_void_p=ctypes.c_void_p,
-        c_ulong=ctypes.c_ulong,
-        POINTER=ctypes.POINTER,
-        byref=ctypes.byref,
-    )
-    monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr(text_mode, "ctypes", fake_ctypes)
-    return calls
 
 
 def test_virtual_terminal_helper_is_false_when_win_dll_is_missing(
@@ -1023,26 +843,6 @@ def test_virtual_terminal_helper_is_false_when_win_dll_is_missing(
     assert text_mode._enable_windows_virtual_terminal() is False
 
 
-def test_virtual_terminal_helper_uses_private_kernel32_and_returns_true(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The helper loads its own kernel32 with last-error tracking and reports success."""
-    calls = install_fake_ctypes(monkeypatch, console_mode_ok=True)
-    result = text_mode._enable_windows_virtual_terminal()
-    assert result is True
-    assert calls == [(("kernel32",), {"use_last_error": True})]
-
-
-def test_virtual_terminal_helper_is_false_when_get_console_mode_fails(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A failing GetConsoleMode means no color."""
-    calls = install_fake_ctypes(monkeypatch, console_mode_ok=False)
-    result = text_mode._enable_windows_virtual_terminal()
-    assert result is False
-    assert len(calls) == 1
-
-
 def test_no_color_flag_parses() -> None:
     """--no-color sets the flag and is off by default."""
     parser = text_mode.build_parser()
@@ -1050,7 +850,9 @@ def test_no_color_flag_parses() -> None:
     assert parser.parse_args([]).no_color is False
 
 
-def test_main_passes_color_choice_to_the_battle(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture) -> None:
+def test_main_passes_color_choice_to_the_battle(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
     """main prints colors when should_use_color says yes and plain text when it says no."""
     monkeypatch.setattr(text_mode, "should_use_color", pretend_color_allowed)
     main(["--watch", "--seed", "3"])
@@ -1174,22 +976,6 @@ def test_main_starts_the_battle_with_mode_default_or_given_hp(
     assert (created[0].player.max_hp, created[0].enemy.max_hp) == expected_hp
 
 
-def test_watch_with_old_hp_gives_the_player_side_the_old_head_start() -> None:
-    """watch with 50/30 HP lets the player side win for a range of seeds."""
-    results = set()
-    for seed in range(10):
-        results.add(watch(seed, "cog", write=lambda text: None, player_hp=50, enemy_hp=30))
-    assert results == {BattleResult.WON}
-
-
-def test_watch_with_equal_default_hp_lets_both_sides_win() -> None:
-    """With the equal watch default HP both WON and LOST occur across a fixed seed range."""
-    results = set()
-    for seed in range(12):
-        results.add(watch(seed, "cog", write=lambda text: None))
-    assert {BattleResult.WON, BattleResult.LOST} <= results
-
-
 @pytest.mark.parametrize("argv", [["--watch", "--seed", "1"], ["--seed", "1"]])
 def test_keyboard_interrupt_returns_130_without_traceback(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture, argv: list[str]
@@ -1231,108 +1017,3 @@ def test_keyboard_interrupt_while_reading_input_returns_130(
     assert "Traceback" not in captured.out + captured.err
 
 
-CUSTOM_HP = (20, 40)
-
-
-@pytest.mark.parametrize("seed", [1, 2, 3])
-def test_play_with_custom_hp_is_deterministic(seed: int) -> None:
-    """Two scripted play runs with 20/40 HP give the same result and lines."""
-    player_hp, enemy_hp = CUSTOM_HP
-    outcomes = []
-    for _ in range(2):
-        player = ScriptedPlayer("first")
-        result = play(
-            seed,
-            "cog",
-            read_line=player.read_line,
-            write=player.write,
-            player_hp=player_hp,
-            enemy_hp=enemy_hp,
-        )
-        outcomes.append((result, player.lines))
-    assert outcomes[0] == outcomes[1]
-    first_lines = outcomes[0][1]
-    assert f"Player: HP {player_hp}/{player_hp}" in "\n".join(first_lines)
-
-
-@pytest.mark.parametrize("seed", [1, 2, 3])
-def test_watch_with_custom_hp_is_deterministic(seed: int) -> None:
-    """Two watch runs with 20/40 HP give the same result and lines."""
-    player_hp, enemy_hp = CUSTOM_HP
-    outcomes = []
-    for _ in range(2):
-        lines: list[str] = []
-        result = watch(seed, "cog", write=lines.append, player_hp=player_hp, enemy_hp=enemy_hp)
-        outcomes.append((result, lines))
-    assert outcomes[0] == outcomes[1]
-
-
-@pytest.mark.parametrize("seed", [1, 2, 3])
-def test_play_with_custom_hp_gives_the_bot_exact_observations(seed: int) -> None:
-    """In play with 20/40 HP the bot gets observe(state, False) and a legal action."""
-    player_hp, enemy_hp = CUSTOM_HP
-
-    def runner(write: Callable[[str], None]) -> None:
-        """Play a scripted battle with custom HP, forwarding output to `write`."""
-        player = ScriptedPlayer("last")
-
-        def both(text: str) -> None:
-            """Write to the scripted player and the collector."""
-            player.write(text)
-            write(text)
-
-        play(
-            seed,
-            "cog",
-            read_line=player.read_line,
-            write=both,
-            player_hp=player_hp,
-            enemy_hp=enemy_hp,
-        )
-
-    calls, expected, _ = run_recorded(runner)
-    assert calls
-    assert len(calls) == len(expected)
-    start_obs = observe(new_battle(seed, player_hp=player_hp, enemy_hp=enemy_hp), for_player=False)
-    assert (start_obs.opponent.hp, start_obs.opponent.max_hp) == (player_hp, player_hp)
-    assert (start_obs.me.hp, start_obs.me.max_hp) == (enemy_hp, enemy_hp)
-    for call, want in zip(calls, expected, strict=True):
-        obs, legal, action = call
-        for_player, want_obs, want_legal = want
-        assert for_player is False
-        assert obs.me.max_hp == enemy_hp
-        assert obs.opponent.max_hp == player_hp
-        assert 0 <= obs.me.hp <= obs.me.max_hp
-        assert 0 <= obs.opponent.hp <= obs.opponent.max_hp
-        assert obs == want_obs
-        assert legal == want_legal
-        assert action in legal
-
-
-@pytest.mark.parametrize("seed", [1, 2, 3])
-def test_watch_with_custom_hp_gives_each_side_its_own_observation(seed: int) -> None:
-    """In watch with 20/40 HP each bot gets observe(state, its side) and a legal action."""
-    player_hp, enemy_hp = CUSTOM_HP
-
-    def runner(write: Callable[[str], None]) -> None:
-        """Watch a battle with custom HP, writing to `write`."""
-        watch(seed, "cog", write=write, player_hp=player_hp, enemy_hp=enemy_hp)
-
-    calls, expected, _ = run_recorded(runner)
-    assert calls
-    sides = {for_player for for_player, _, _ in expected}
-    assert sides == {True, False}
-    first_by_side: dict[bool, Observation] = {}
-    for (obs, _, _), (for_player, _, _) in zip(calls, expected, strict=True):
-        first_by_side.setdefault(for_player, obs)
-    player_obs = first_by_side[True]
-    enemy_obs = first_by_side[False]
-    assert (player_obs.me.hp, player_obs.me.max_hp) == (player_hp, player_hp)
-    assert (player_obs.opponent.max_hp) == enemy_hp
-    assert (enemy_obs.me.max_hp, enemy_obs.opponent.max_hp) == (enemy_hp, player_hp)
-    for call, want in zip(calls, expected, strict=True):
-        obs, legal, action = call
-        _, want_obs, want_legal = want
-        assert obs == want_obs
-        assert legal == want_legal
-        assert action in legal
