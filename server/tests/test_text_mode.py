@@ -17,11 +17,10 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from salon import text_mode
-from salon.automata import turn as turn_module
 from salon.automata.cog import Cog
 from salon.automata.interface import Action, EndTurn, Observation, PlayCard
-from salon.automata.turn import automaton_turn
 from salon.cards import CardInstance, Color, Tab
+from salon.engine import turn as turn_module
 from salon.engine.apply import apply
 from salon.engine.events import (
     BattleEnded,
@@ -37,6 +36,7 @@ from salon.engine.events import (
 from salon.engine.observation import observe
 from salon.engine.rules import legal_actions
 from salon.engine.state import BattleResult, BattleState, GameCard, RowCard
+from salon.engine.turn import automaton_turn
 from salon.grpc_server import servicer as servicer_module
 from salon.grpc_server.servicer import Game
 from salon.text_mode import (
@@ -236,9 +236,7 @@ def test_main_without_seed_prints_a_random_seed(capsys: pytest.CaptureFixture) -
     assert re.fullmatch(r"Seed: \d+", first_line)
 
 
-def test_main_play_reads_stdin_and_quits(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
-) -> None:
+def test_main_play_reads_stdin_and_quits(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture) -> None:
     """The CLI play mode reads standard input and quits on 'q'."""
     monkeypatch.setattr("sys.stdin", io.StringIO("q\n"))
     exit_code = main(["--seed", "4"])
@@ -269,7 +267,7 @@ def test_player_view_hides_enemy_hand_details(seed: int) -> None:
     enemy_line = [line for line in text.splitlines() if line.startswith("Enemy hand:")][0]
     for card in state.enemy.hand:
         assert card.instance.card.name not in enemy_line
-    tokens = enemy_line[len("Enemy hand:"):].split()
+    tokens = enemy_line[len("Enemy hand:") :].split()
     assert len(tokens) == len(state.enemy.hand)
     for token in tokens:
         assert re.fullmatch(r"\[[A-Z/]+\]", token)
@@ -372,9 +370,7 @@ def build_two_tab_state(card_cost: int) -> BattleState:
         card=replace(state.player.hand[0].instance.card, colors=(Color.BLUE,)),
         tabs=(Tab(Color.RED, 2), Tab(Color.GREEN, 1)),
     )
-    two_color_card = replace(
-        state.player.hand[1].instance.card, colors=(Color.RED, Color.GREEN), cost=card_cost
-    )
+    two_color_card = replace(state.player.hand[1].instance.card, colors=(Color.RED, Color.GREEN), cost=card_cost)
     hand_card = GameCard(uid=900, instance=CardInstance(card=two_color_card, tabs=()))
     state.row = [RowCard(card=GameCard(uid=901, instance=previous_instance), connected=False)]
     state.player.hand = [hand_card]
@@ -654,9 +650,7 @@ def test_watch_each_side_gets_its_own_observation(seed: int) -> None:
 def test_watch_debug_does_not_change_play_or_observations(seed: int) -> None:
     """Debug adds debug lines, keeps the other lines and the bot observations unchanged."""
     plain_calls, _, plain_lines = run_recorded(lambda write: watch(seed, "cog", write=write))
-    debug_calls, _, debug_lines = run_recorded(
-        lambda write: watch(seed, "cog", write=write, debug=True)
-    )
+    debug_calls, _, debug_lines = run_recorded(lambda write: watch(seed, "cog", write=write, debug=True))
     assert plain_calls == debug_calls
     assert any("[debug]" in line for line in debug_lines)
     assert not any("[debug]" in line for line in plain_lines)
@@ -998,9 +992,7 @@ class FakeKernel32:
         self.SetConsoleMode = FakeApiFunction(1)
 
 
-def install_fake_ctypes(
-    monkeypatch: pytest.MonkeyPatch, console_mode_ok: bool
-) -> list[tuple[tuple, dict]]:
+def install_fake_ctypes(monkeypatch: pytest.MonkeyPatch, console_mode_ok: bool) -> list[tuple[tuple, dict]]:
     """Patch text_mode.ctypes with a fake WinDLL factory and return its recorded calls."""
     calls: list[tuple[tuple, dict]] = []
 
@@ -1058,9 +1050,7 @@ def test_no_color_flag_parses() -> None:
     assert parser.parse_args([]).no_color is False
 
 
-def test_main_passes_color_choice_to_the_battle(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
-) -> None:
+def test_main_passes_color_choice_to_the_battle(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture) -> None:
     """main prints colors when should_use_color says yes and plain text when it says no."""
     monkeypatch.setattr(text_mode, "should_use_color", pretend_color_allowed)
     main(["--watch", "--seed", "3"])
@@ -1073,9 +1063,7 @@ def test_main_passes_color_choice_to_the_battle(
     assert strip_ansi(colored_output) == plain_output
 
 
-def play_runner(
-    seed: int, debug: bool, color: bool
-) -> Callable[[Callable[[str], None]], None]:
+def play_runner(seed: int, debug: bool, color: bool) -> Callable[[Callable[[str], None]], None]:
     """Return a runner that plays a scripted battle with the given flags."""
 
     def runner(write: Callable[[str], None]) -> None:
@@ -1092,9 +1080,7 @@ def play_runner(
     return runner
 
 
-def watch_runner(
-    seed: int, debug: bool, color: bool
-) -> Callable[[Callable[[str], None]], None]:
+def watch_runner(seed: int, debug: bool, color: bool) -> Callable[[Callable[[str], None]], None]:
     """Return a runner that watches a battle with the given flags."""
 
     def runner(write: Callable[[str], None]) -> None:

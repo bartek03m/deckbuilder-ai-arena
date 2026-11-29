@@ -5,15 +5,15 @@ from pathlib import Path
 import pytest
 from salon_proto import game_pb2 as pb
 
-from salon.automata import turn as turn_module
 from salon.automata.cog import Cog
 from salon.automata.interface import Action, Automaton, EndTurn, Observation
-from salon.automata.turn import MAX_AUTOMATON_STEPS, automaton_turn
+from salon.engine import turn as turn_module
 from salon.engine.apply import apply
 from salon.engine.events import Event
 from salon.engine.observation import observe
 from salon.engine.rules import legal_actions
 from salon.engine.state import BattleResult, BattleState
+from salon.engine.turn import MAX_AUTOMATON_STEPS, automaton_turn
 from salon.grpc_server import convert
 from salon.grpc_server import servicer as servicer_module
 from salon.grpc_server.servicer import Game

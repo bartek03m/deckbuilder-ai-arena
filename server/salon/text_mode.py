@@ -18,7 +18,6 @@ from collections.abc import Callable, Iterable
 
 from salon.automata.cog import Cog
 from salon.automata.interface import Action, Automaton, EndTurn, PlayCard
-from salon.automata.turn import automaton_turn
 from salon.cards import CardDef, Color, Tab, load_deck
 from salon.engine.apply import apply
 from salon.engine.battle import create_battle
@@ -35,6 +34,7 @@ from salon.engine.events import (
 )
 from salon.engine.rules import legal_actions
 from salon.engine.state import BattleResult, BattleState, GameCard, SideState
+from salon.engine.turn import automaton_turn
 
 AUTOMATA: dict[str, Callable[[int], Automaton]] = {"cog": Cog}
 
@@ -138,10 +138,7 @@ def format_card(card: GameCard, color: bool = False) -> str:
     if not tabs:
         tabs = "none"
     colors = format_colors(definition.colors, color)
-    return (
-        f"{definition.name} [{colors}] cost {definition.cost}"
-        f" | {format_effects(definition)} | tabs: {tabs}"
-    )
+    return f"{definition.name} [{colors}] cost {definition.cost} | {format_effects(definition)} | tabs: {tabs}"
 
 
 def _side_name(is_player: bool) -> str:
@@ -258,10 +255,7 @@ def format_event(event: Event, color: bool = False) -> str:
         return f"Tab activated: {format_tab(event.tab, color)}"
     if isinstance(event, Damage):
         damage = _paint(f"{event.amount} damage", ATTACK_STYLE, color)
-        return (
-            f"{_side_name(event.to_player)} takes {damage}"
-            f" ({event.absorbed} absorbed by shield)"
-        )
+        return f"{_side_name(event.to_player)} takes {damage} ({event.absorbed} absorbed by shield)"
     if isinstance(event, ShieldChanged):
         return f"{_side_name(event.player)} shield is now {event.value}"
     if isinstance(event, CardsDrawn):
@@ -290,9 +284,7 @@ def _write_events(events: list[Event], write: Write, color: bool) -> None:
 
 def new_battle(seed: int, player_hp: int = PLAYER_HP, enemy_hp: int = ENEMY_HP) -> BattleState:
     """Create a battle on the starter deck, by default with the same setup as the gRPC server."""
-    return create_battle(
-        seed, load_deck(DECK_ID), load_deck(DECK_ID), player_hp=player_hp, enemy_hp=enemy_hp
-    )
+    return create_battle(seed, load_deck(DECK_ID), load_deck(DECK_ID), player_hp=player_hp, enemy_hp=enemy_hp)
 
 
 def _parse_choice(text: str, count: int) -> int | None:
@@ -305,9 +297,7 @@ def _parse_choice(text: str, count: int) -> int | None:
     return None
 
 
-def ask_action(
-    state: BattleState, read_line: ReadLine, write: Write, color: bool = False
-) -> Action | None:
+def ask_action(state: BattleState, read_line: ReadLine, write: Write, color: bool = False) -> Action | None:
     """Show the numbered legal actions and read one choice.
 
     Asks again on bad input. Returns None when the player quits or the input ends.
@@ -426,21 +416,11 @@ def build_parser() -> argparse.ArgumentParser:
         prog="python -m salon.text_mode",
         description="Play a battle in the terminal against an automaton.",
     )
-    parser.add_argument(
-        "--automaton", default="cog", help=f"automaton name ({', '.join(sorted(AUTOMATA))})"
-    )
-    parser.add_argument(
-        "--seed", type=int, default=None, help="battle seed (random and printed if missing)"
-    )
-    parser.add_argument(
-        "--watch", action="store_true", help="two automata play each other, no input needed"
-    )
-    parser.add_argument(
-        "--debug", action="store_true", help="print the full state, including the enemy hand"
-    )
-    parser.add_argument(
-        "--no-color", action="store_true", help="plain text without terminal colors"
-    )
+    parser.add_argument("--automaton", default="cog", help=f"automaton name ({', '.join(sorted(AUTOMATA))})")
+    parser.add_argument("--seed", type=int, default=None, help="battle seed (random and printed if missing)")
+    parser.add_argument("--watch", action="store_true", help="two automata play each other, no input needed")
+    parser.add_argument("--debug", action="store_true", help="print the full state, including the enemy hand")
+    parser.add_argument("--no-color", action="store_true", help="plain text without terminal colors")
     parser.add_argument(
         "--player-hp",
         type=_positive_int,
