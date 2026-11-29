@@ -5,7 +5,7 @@
 [node name="Card" type="ColorRect" unique_id=1797523952]
 custom_minimum_size = Vector2(130, 180)
 custom_maximum_size = Vector2(130, 180)
-offset_right = 140.0
+offset_right = 130.0
 offset_bottom = 180.0
 color = Color(0.46076572, 0.17684379, 0.060623154, 1)
 script = ExtResource("1_kikvd")

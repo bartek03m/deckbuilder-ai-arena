@@ -242,6 +242,7 @@ public partial class Table : Control
 		var cardInstance = CardScene.Instantiate<Card>();
 		_rowContainer.AddChild(cardInstance);
 		cardInstance.SetCardData(data);
+		cardInstance.SizeFlagsVertical = SizeFlags.ShrinkCenter;
 		cardInstance.MouseFilter = MouseFilterEnum.Ignore;
 	}
 
