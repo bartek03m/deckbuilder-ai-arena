@@ -1,0 +1,103 @@
+[gd_scene format=3 uid="uid://cgreont1k5kf8"]
+
+[ext_resource type="Script" uid="uid://csu3lwl8ynvqa" path="res://BattleEndScreen.cs" id="1_vio6d"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_vio6d"]
+bg_color = Color(0.5294118, 0.6509804, 0.32941177, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.1532253, 0.23083845, 0, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="LabelSettings" id="LabelSettings_o3x2n"]
+font_size = 100
+outline_size = 8
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_hnwna"]
+font_size = 34
+outline_size = 5
+outline_color = Color(0, 0, 0, 1)
+
+[node name="BattleEndScreen" type="Control" unique_id=1190466849]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_vio6d")
+
+[node name="Overlay" type="ColorRect" parent="." unique_id=67539596]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.20784314)
+
+[node name="CenterContainer" type="CenterContainer" parent="." unique_id=73504911]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PanelContainer" type="PanelContainer" parent="CenterContainer" unique_id=577748740]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(700, 300)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_vio6d")
+
+[node name="MarginContainer" type="MarginContainer" parent="CenterContainer/PanelContainer" unique_id=355960643]
+layout_mode = 2
+theme_override_constants/margin_left = 50
+theme_override_constants/margin_top = 50
+theme_override_constants/margin_right = 50
+theme_override_constants/margin_bottom = 50
+
+[node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer/PanelContainer/MarginContainer" unique_id=621736165]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="ResultLabel" type="Label" parent="CenterContainer/PanelContainer/MarginContainer/VBoxContainer" unique_id=2047865742]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "VICTORY"
+label_settings = SubResource("LabelSettings_o3x2n")
+horizontal_alignment = 1
+
+[node name="SummaryLabel" type="Label" parent="CenterContainer/PanelContainer/MarginContainer/VBoxContainer" unique_id=1062630922]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Remaining HP: 32/50"
+label_settings = SubResource("LabelSettings_hnwna")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PlayAgainButton" type="Button" parent="CenterContainer/PanelContainer/MarginContainer/VBoxContainer" unique_id=1012397488]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 50)
+layout_mode = 2
+size_flags_horizontal = 5
+theme_override_font_sizes/font_size = 24
+text = "Play Again"
+icon_alignment = 1
+
+[node name="QuitButton" type="Button" parent="CenterContainer/PanelContainer/MarginContainer/VBoxContainer" unique_id=1927397599]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 50)
+layout_mode = 2
+size_flags_horizontal = 5
+theme_override_font_sizes/font_size = 24
+text = "Quit"
