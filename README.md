@@ -17,3 +17,13 @@
 - Branches: `DAA-<number>-<short-description>`, e.g. `DAA-70-legal-actions`
 - Commit messages and PR titles start with `DAA-<number>`
 - `main` is protected: every change goes through a pull request with a review and green CI
+
+## Text mode
+
+Play a battle in the terminal (from the `server/` folder):
+
+```
+python -m salon.text_mode --automaton cog --seed 7
+```
+
+`--seed` is optional (a random seed is printed). `--watch` lets two automata play each other, `--debug` prints the full state. `--player-hp` and `--enemy-hp` set the starting HP (default 50/30, or 30/30 with `--watch`). Colors are on in a terminal; `--no-color` (or the `NO_COLOR` variable) turns them off.
