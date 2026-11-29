@@ -8,17 +8,16 @@ from salon_proto import game_pb2_grpc as rpc
 
 from salon.automata.cog import Cog
 from salon.automata.interface import EndTurn, PlayCard
+from salon.automata.turn import automaton_turn
 from salon.cards import load_deck
 from salon.engine.apply import apply
 from salon.engine.battle import create_battle
-from salon.engine.observation import observe
 from salon.engine.rules import legal_actions
 from salon.engine.state import BattleResult
 from salon.grpc_server import convert
 
 PLAYER_DECK = "starter"
 ENEMY_DECK = "starter"
-MAX_AUTOMATON_STEPS = 100 # just for safety, one automaton turn never needs this many actions
 
 
 class Game(rpc.GameServicer):
@@ -62,15 +61,8 @@ class Game(rpc.GameServicer):
             
     def _automaton_turn(self):
         """Let the automaton play until it is the player's turn again or the battle ends."""
-        events = []
-        for _ in range(MAX_AUTOMATON_STEPS):
-            if self.state.result != BattleResult.ONGOING or self.state.player_turn:
-                return events
-            obs = observe(self.state, for_player=False)
-            action = self.bot.choose_action(obs, legal_actions(self.state))
-            self.state, new_events = apply(self.state, action)
-            events += new_events
-        raise RuntimeError("automaton turn did not end")
+        self.state, events = automaton_turn(self.state, self.bot)
+        return events
 
     def StartRun(self, request, context):
         self.state = create_battle(
