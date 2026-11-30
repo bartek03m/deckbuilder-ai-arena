@@ -9,6 +9,7 @@ from salon.engine.apply import apply
 from salon.engine.battle import create_battle
 from salon.engine.observation import observe
 from salon.engine.rules import legal_actions
+from salon.engine.state import BattleState
 
 STRIKE = CardDef("strike", "Strike", (Color.RED,), 1, 5, 0, 0, "starter")
 HEAVY = CardDef("heavy_strike", "Heavy Strike", (Color.RED,), 2, 9, 0, 0, "common")
@@ -129,6 +130,32 @@ def test_side_without_turn_sees_empty_row():
         assert len(row_uids) == 1
         assert uids(observe(s, for_player).row) == row_uids
         assert observe(s, not for_player).row == ()
+
+
+def red_tab_deck() -> list[CardInstance]:
+    """Return red cards with a red tab, so any two of them can connect."""
+    return [CardInstance(STRIKE, (Tab(Color.RED, 2),)) for _ in range(10)]
+
+
+def two_card_chain(s: BattleState) -> BattleState:
+    """Play a card that starts a chain, then a card that connects to it."""
+    first, second = s.active_side.hand[:2]
+    s, _ = apply(s, PlayCard(card_uid=first.uid, connect=False))
+    s, _ = apply(s, PlayCard(card_uid=second.uid, connect=True))
+    return s
+
+
+def test_row_tabs_show_activated_tab_only_to_side_on_turn():
+    """The side on turn sees the tab each row card activated, the other side sees nothing."""
+    start = create_battle(1, red_tab_deck(), red_tab_deck())
+    player_turn = two_card_chain(start)
+    enemy_turn = two_card_chain(apply(start, EndTurn())[0])
+    for s, for_player in ((player_turn, True), (enemy_turn, False)):
+        on_turn = observe(s, for_player)
+        waiting = observe(s, not for_player)
+        assert on_turn.row_tabs == (None, Tab(Color.RED, 2))
+        assert len(on_turn.row_tabs) == len(on_turn.row)
+        assert waiting.row_tabs == ()
 
 
 def test_opponent_played_cards_are_in_discard_on_my_turn():

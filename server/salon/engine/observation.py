@@ -52,11 +52,13 @@ def observe(state: BattleState, for_player: bool) -> Observation:
     row_cards = [rc.card for rc in state.row]
     my_row = row_cards if my_turn else []
     opp_row = [] if my_turn else row_cards
+    my_row_tabs = [rc.tab for rc in state.row] if my_turn else []
     return Observation(
         me=_side_view(me),
         opponent=_side_view(opp),
         hand=tuple(_card_view(c) for c in me.hand),
         row=tuple(_card_view(c) for c in my_row),
+        row_tabs=tuple(my_row_tabs),
         deck_list=_sorted_views(me.deck + me.hand + me.discard + my_row),
         discard=_sorted_views(me.discard),
         opponent_hand=tuple(c.instance.card.colors for c in opp.hand),

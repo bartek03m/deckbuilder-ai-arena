@@ -43,6 +43,7 @@ class Observation:
     opponent: SideView
     hand: tuple[CardView, ...]  # own hand
     row: tuple[CardView, ...]  # own row this turn, empty on opponent's turn
+    row_tabs: tuple[Tab | None, ...]  # tab each row card activated, None for a new chain
     deck_list: tuple[CardView, ...]  # all own cards in this battle sorted by uid
     discard: tuple[CardView, ...]  # own discarded cards sorted by uid
     opponent_hand: tuple[tuple[Color, ...], ...]  # opponent card backs: colors only
