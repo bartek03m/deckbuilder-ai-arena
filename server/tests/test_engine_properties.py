@@ -81,10 +81,10 @@ def test_apply_does_not_change_its_input(battle: Decks, seed: int, hp: int) -> N
 @given(battle=battle_decks(), seed=seeds, hp=start_hps)
 def test_same_seed_and_choices_give_the_same_battle(battle: Decks, seed: int, hp: int) -> None:
     """Replaying the same actions on a battle with the same seed gives the same events and end."""
+    state = create_battle(seed, battle[0], battle[1], player_hp=hp, enemy_hp=hp)
     actions = []
     events = []
-    state = None
-    for _, action, after, step_events in walk(battle, seed, hp):
+    for _, action, after, step_events in play_randomly(state, seed, STEPS):
         actions.append(action)
         events.extend(step_events)
         state = after
@@ -96,7 +96,6 @@ def test_same_seed_and_choices_give_the_same_battle(battle: Decks, seed: int, hp
         replayed_events.extend(step_events)
 
     assert replayed_events == events
-    assert state is not None
     assert snapshot(replayed) == snapshot(state)
 
 
@@ -140,7 +139,6 @@ def test_legal_actions_follow_the_play_rules(battle: Decks, seed: int, hp: int) 
         previous_tabs = None
         if after.row:
             previous_tabs = after.row[-1].card.instance.tabs
-        assert EndTurn() in legal
         assert len(legal) == len(set(legal))
         assert set(legal) == expected_legal(hand, previous_tabs, side.energy)
 
@@ -170,7 +168,10 @@ def test_end_turn_passes_the_turn(battle: Decks, seed: int, hp: int) -> None:
 @PROPERTY_SETTINGS
 @given(battle=battle_decks(), seed=seeds, hp=start_hps, prefer_plays=st.booleans())
 def test_end_turn_draws_the_expected_number_of_cards(
-    battle: Decks, seed: int, hp: int, prefer_plays: bool
+    battle: Decks,
+    seed: int,
+    hp: int,
+    prefer_plays: bool,
 ) -> None:
     """EndTurn draws 3 plus draw effects and blue tabs, capped by hand room and cards left."""
     for before, action, after, events in walk(battle, seed, hp, prefer_plays):

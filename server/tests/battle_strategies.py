@@ -41,7 +41,8 @@ def card_instances(draw: st.DrawFn) -> CardInstance:
     tab_colors = draw(st.lists(st.sampled_from(BASIC_COLORS), max_size=max_tabs, unique=True))
     tabs = []
     for tab_color in tab_colors:
-        tabs.append(Tab(tab_color, draw(st.integers(min_value=0, max_value=MAX_TAB_VALUE))))
+        tab_value = draw(st.integers(min_value=0, max_value=MAX_TAB_VALUE))
+        tabs.append(Tab(tab_color, tab_value))
     definition = CardDef(
         id="generated",
         name="Generated",
@@ -70,7 +71,8 @@ def combo_decks(draw: st.DrawFn) -> list[CardInstance]:
     for _ in range(size):
         tabs = []
         for tab_color in colors:
-            tabs.append(Tab(tab_color, draw(st.integers(min_value=0, max_value=MAX_TAB_VALUE))))
+            tab_value = draw(st.integers(min_value=0, max_value=MAX_TAB_VALUE))
+            tabs.append(Tab(tab_color, tab_value))
         definition = CardDef(
             id="generated_combo",
             name="Generated Combo",
@@ -100,7 +102,10 @@ def battle_decks() -> st.SearchStrategy[Decks]:
 
 
 def play_randomly(
-    state: BattleState, seed: int, steps: int, prefer_plays: bool = False
+    state: BattleState,
+    seed: int,
+    steps: int,
+    prefer_plays: bool = False,
 ) -> Iterator[Step]:
     """Play up to `steps` random legal actions and yield each with the states around it.
 
@@ -165,7 +170,9 @@ def snapshot(state: BattleState) -> tuple:
 
 
 def expected_legal(
-    hand: Iterable[CardFacts], previous_tabs: tuple[Tab, ...] | None, energy: int
+    hand: Iterable[CardFacts],
+    previous_tabs: tuple[Tab, ...] | None,
+    energy: int,
 ) -> set[Action]:
     """Return the actions the play rules allow for an ongoing battle.
 

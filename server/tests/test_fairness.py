@@ -50,13 +50,54 @@ FORBIDDEN_TYPES = (
     dict,
     set,
 )
-FORBIDDEN_IMPORTS = ("salon.engine.observation", "salon.grpc_server", "salon.text_mode")
+FORBIDDEN_IMPORTS = (
+    "salon.engine.observation",
+    "salon.grpc_server",
+    "salon.text_mode",
+    "salon_proto",
+)
 AUTOMATA_PACKAGE = "salon.automata"
 
-RED_CARD = CardDef("test_red", "Test Red", (Color.RED,), 1, 2, 0, 0, "common")
-HEAVY_CARD = CardDef("test_heavy", "Test Heavy", (Color.RED,), 2, 4, 0, 0, "common")
-BLUE_CARD = CardDef("test_blue", "Test Blue", (Color.BLUE,), 1, 0, 0, 1, "common")
-DUAL_CARD = CardDef("test_dual", "Test Dual", (Color.RED, Color.GREEN), 1, 1, 1, 0, "common")
+RED_CARD = CardDef(
+    id="test_red",
+    name="Test Red",
+    colors=(Color.RED,),
+    cost=1,
+    damage=2,
+    shield=0,
+    draw=0,
+    rarity="common",
+)
+HEAVY_CARD = CardDef(
+    id="test_heavy",
+    name="Test Heavy",
+    colors=(Color.RED,),
+    cost=2,
+    damage=4,
+    shield=0,
+    draw=0,
+    rarity="common",
+)
+BLUE_CARD = CardDef(
+    id="test_blue",
+    name="Test Blue",
+    colors=(Color.BLUE,),
+    cost=1,
+    damage=0,
+    shield=0,
+    draw=1,
+    rarity="common",
+)
+DUAL_CARD = CardDef(
+    id="test_dual",
+    name="Test Dual",
+    colors=(Color.RED, Color.GREEN),
+    cost=1,
+    damage=1,
+    shield=1,
+    draw=0,
+    rarity="common",
+)
 HEAVY_UID, BLUE_UID, DUAL_UID = 100, 101, 102
 DECK_UID, DISCARD_UID, OPPONENT_UID, ROW_UID = 103, 104, 105, 106
 
@@ -352,7 +393,7 @@ def _is_forbidden(name: str) -> bool:
 
 
 def test_automata_do_not_import_observe_server_or_text_mode() -> None:
-    """No automaton module imports observe, the gRPC server package or the text mode."""
+    """No automaton module imports observe, the gRPC server, generated gRPC code or text mode."""
     automata_dir = Path(automata_package.__file__).parent
     for path in automata_dir.glob("*.py"):
         imported = _imported_names(path.read_text(encoding="utf-8"))
