@@ -55,6 +55,7 @@ RARITIES = {"starter", "common", "uncommon", "rare"}
 EFFECTS = ("damage", "shield", "draw")
 MIN_COST, MAX_COST, MAX_TABS = 0, 2, 2 
 MAX_JOKERS_PER_DECK = 1
+MAX_TABS_FREE_CARD = 1
 
 CARD_FIELDS = {"id", "name", "colors", "cost", "effects", "rarity"}
 DECK_FIELDS = {"id", "cards"}
@@ -147,6 +148,8 @@ def _parse_tabs(raw_tabs: Any, card: CardDef, where: str, errors: list[str]) -> 
         return ()
     if len(raw_tabs) > MAX_TABS:
         errors.append(f"{where}: at most {MAX_TABS} tabs, got {len(raw_tabs)}")
+    elif card.cost == 0 and len(raw_tabs) > MAX_TABS_FREE_CARD:
+        errors.append(f"{where}: a card that costs 0 has at most {MAX_TABS_FREE_CARD} tab, got {len(raw_tabs)}")
     tabs: list[Tab] = []
     for j, raw in enumerate(raw_tabs):
         tw = f"{where} tabs[{j}]"

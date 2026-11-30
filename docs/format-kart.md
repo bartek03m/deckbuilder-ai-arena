@@ -52,7 +52,7 @@ Lista egzemplarzy (card instance). Wypustki (tab) należą do egzemplarza, nie d
 
 ## Reguły, które powinna sprawdzać walidacja
 - karta: 1–2 różne kolory, `purple` bez drugiego koloru, koszt 0–2, efekty ≥ 0, znana rzadkość, unikalne `id`,
-- egzemplarz (card instance): najwyżej 2 wypustki (tab), różne kolory wypustek, `rainbow` tylko u Jokera, Joker ma dokładnie jedną wypustkę `rainbow`,
+- egzemplarz (card instance): najwyżej 2 wypustki (tab), karta o koszcie 0 najwyżej 1 wypustkę, różne kolory wypustek, `rainbow` tylko u Jokera, Joker ma dokładnie jedną wypustkę `rainbow`,
 - talia: znane `id` kart, najwyżej 1 Joker.
 
 ## uid

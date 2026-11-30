@@ -3,6 +3,7 @@ import pytest
 import json
 from collections import Counter
 from salon.cards import CardDataError, Color, Tab, _check_fields, _is_int, parse_cards, parse_deck, load_cards, load_deck
+
 def test_card_data_error_lists_all_errors():
     e = CardDataError(["first problem", "second problem"])
     assert e.errors == ["first problem", "second problem"]
@@ -171,6 +172,21 @@ def test_two_jokers_in_separate_entries_rejected():
 def test_empty_deck_rejected():
     with pytest.raises(CardDataError, match="empty"):
         parse_deck(deck(), known_cards())
+
+FREE_CARD = card(id="spark", name="Spark", cost=0)
+
+
+def test_free_card_with_one_tab_ok():
+    cards = parse_cards({"cards": [FREE_CARD]})
+    [inst] = parse_deck(deck({"card": "spark", "tabs": [{"color": "green", "value": 1}]}), cards)
+    assert inst.tabs == (Tab(Color.GREEN, 1),)
+
+
+def test_free_card_with_two_tabs_rejected():
+    cards = parse_cards({"cards": [FREE_CARD]})
+    entry = {"card": "spark", "tabs": [{"color": "red", "value": 1}, {"color": "green", "value": 1}]}
+    with pytest.raises(CardDataError, match="costs 0"):
+        parse_deck(deck(entry), cards)
 
 def test_cards_json_loads():
     cards = load_cards()
