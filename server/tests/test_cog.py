@@ -16,6 +16,7 @@ def _empty_obs() -> Observation:
         opponent=side,
         hand=(),
         row=(),
+        row_tabs=(),
         deck_list=(),
         discard=(),
         opponent_hand=(),
