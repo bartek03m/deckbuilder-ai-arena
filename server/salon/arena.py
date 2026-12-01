@@ -74,10 +74,18 @@ def play_battle(
 def run_arena(name_a: str, name_b: str, games: int, seed: int) -> ArenaReport:
     """Play `games` battles between A and B, swapping sides every battle.
 
-    A plays the player side in even battles and the enemy side in odd ones.
-    All battle and automaton seeds come from one `random.Random(seed)`,
-    so the same arguments always give the same report.
+    Battles go in pairs that share one deal (the same battle seed): A plays the player
+    side in the first battle of a pair and the enemy side in the second, so luck of the
+    deal cancels out. All seeds come from one `random.Random(seed)`, so the same
+    arguments always give the same report.
+    With an odd number of games the last battle has no pair, so A plays the player
+    side once more than the enemy side.
+
+    Raises:
+        ValueError: If `games` is not greater than zero.
     """
+    if games <= 0:
+        raise ValueError(f"games must be greater than 0, got {games}")
     rng = random.Random(seed)
     a_wins = 0
     b_wins = 0
@@ -85,9 +93,11 @@ def run_arena(name_a: str, name_b: str, games: int, seed: int) -> ArenaReport:
     a_wins_as_player = 0
     a_wins_as_enemy = 0
     total_rounds = 0
+    battle_seed = 0
     for index in range(games):
         a_is_player = index % 2 == 0
-        battle_seed = rng.randint(0, MAX_SEED)
+        if a_is_player:
+            battle_seed = rng.randint(0, MAX_SEED)
         seed_a = rng.randint(0, MAX_SEED)
         seed_b = rng.randint(0, MAX_SEED)
         result, rounds = play_battle(name_a, name_b, a_is_player, battle_seed, seed_a, seed_b)

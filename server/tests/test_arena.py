@@ -150,3 +150,25 @@ def test_main_rejects_zero_games(capsys: pytest.CaptureFixture) -> None:
         main(["--games", "0"])
     assert exit_info.value.code == 2
     assert "must be greater than 0" in capsys.readouterr().err
+
+
+def test_each_pair_of_battles_shares_one_deal(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both battles of a pair use the same battle seed, the next pair gets a new one."""
+    battle_seeds: list[int] = []
+
+    def play(name_a, name_b, a_is_player, battle_seed, seed_a, seed_b):
+        battle_seeds.append(battle_seed)
+        return BattleResult.WON, 1
+
+    monkeypatch.setattr(arena, "play_battle", play)
+    run_arena("cog", "cog", 4, 0)
+    assert battle_seeds[0] == battle_seeds[1]
+    assert battle_seeds[2] == battle_seeds[3]
+    assert battle_seeds[0] != battle_seeds[2]
+
+
+@pytest.mark.parametrize("games", [0, -1])
+def test_run_arena_rejects_no_games(games: int) -> None:
+    """The arena needs at least one battle, otherwise the averages would divide by zero."""
+    with pytest.raises(ValueError, match="greater than 0"):
+        run_arena("cog", "cog", games, 0)
