@@ -2,7 +2,7 @@
 
 Cog picks only from `legal`, so the invariance tests pass trivially for it. They matter for the
 automata that read the observation (Custodian, Hammer, Oracle, Mirror), which join through
-`text_mode.AUTOMATA` and are covered here automatically.
+`registry.AUTOMATA` and are covered here automatically.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from battle_strategies import (
 )
 from salon import automata as automata_package
 from salon.automata.interface import Action, Automaton, EndTurn, Observation, PlayCard
+from salon.automata.registry import AUTOMATA
 from salon.cards import CardDef, CardInstance, Color, Tab
 from salon.engine.apply import apply
 from salon.engine.battle import create_battle
@@ -33,7 +34,7 @@ from salon.engine.observation import observe
 from salon.engine.rules import legal_actions
 from salon.engine.state import BattleResult, BattleState, GameCard, RowCard, SideState
 from salon.engine.turn import automaton_turn
-from salon.text_mode import AUTOMATA
+
 
 PROPERTY_SETTINGS = settings(deadline=None, max_examples=40)
 MAX_STEPS = 40

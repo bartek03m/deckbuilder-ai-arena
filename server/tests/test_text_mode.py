@@ -16,6 +16,7 @@ from hypothesis import strategies as st
 from salon import text_mode
 from salon.automata.cog import Cog
 from salon.automata.interface import Action, EndTurn, Observation, PlayCard
+from salon.automata.registry import AUTOMATA, UnknownAutomatonError, create_automaton
 from salon.cards import CardInstance, Color, Tab
 from salon.engine import turn as turn_module
 from salon.engine.apply import apply
@@ -37,8 +38,6 @@ from salon.engine.turn import automaton_turn
 from salon.grpc_server import servicer as servicer_module
 from salon.grpc_server.servicer import Game
 from salon.text_mode import (
-    UnknownAutomatonError,
-    create_automaton,
     format_action,
     format_card,
     format_colors,
@@ -551,7 +550,7 @@ def run_recorded(
 
     lines: list[str] = []
     with pytest.MonkeyPatch.context() as patch:
-        patch.setitem(text_mode.AUTOMATA, "cog", make_bot)
+        patch.setitem(AUTOMATA, "cog", make_bot)
         patch.setattr(turn_module, "observe", logging_observe)
         runner(lines.append)
     return list(calls), expected, lines
