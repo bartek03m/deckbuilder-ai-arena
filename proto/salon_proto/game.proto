@@ -12,6 +12,11 @@ enum Color {
     COLOR_RAINBOW = 5;
 }
 
+enum DamageSource {
+    DAMAGE_SOURCE_ATTACK = 0;
+    DAMAGE_SOURCE_SUDDEN_DEATH = 1;
+}
+
 enum BattleResult {
     BATTLE_RESULT_ONGOING = 0;
     BATTLE_RESULT_WON = 1;
@@ -56,7 +61,26 @@ message BattleState {
     repeated CardBack enemy_hand = 5;
     int32 round = 6;
     BattleResult result = 8;
+    repeated PlayOption play_options = 9;
+    RowPreview row_preview = 10;
+    bool can_undo = 11;
 }
+
+message PlayOption { 
+    int32 card_uid = 1;
+    bool connect = 2;
+    Color tab_color = 3;
+    int32 tab_value = 4;
+    int32 cost = 5;
+}
+
+message RowPreview {
+    int32 damage = 1;
+    int32 shield = 2;
+    int32 draw = 3;
+}
+
+// EVENTS BELOW
 
 message CardPlayed {
     bool by_player = 1;
@@ -72,6 +96,9 @@ message Damage {
     bool to_player = 1;
     int32 amount = 2;
     int32 absorbed = 3;
+    int32 hp = 4;       // hp and shield of the side hit with attack after the blow
+    int32 shield = 5;
+    DamageSource source = 6;
 }
 
 message ShieldChanged {
@@ -82,6 +109,8 @@ message ShieldChanged {
 message CardsDrawn {
     bool player = 1;
     int32 count = 2;
+    repeated Card cards = 3;
+    repeated CardBack backs = 4;
 }
 
 message EnergyChanged{
@@ -98,6 +127,18 @@ message BattleEnded {
     BattleResult result = 1;
 }
 
+message TurnStarted {
+    bool player = 1;
+    int32 round = 2;
+}
+
+message CardReturned {
+    bool player = 1;
+    Card card = 2;
+    int32 hand_index = 3;
+    int32 energy = 4;
+}
+
 message Event{
     oneof kind {
         CardPlayed card_played = 1;
@@ -108,6 +149,8 @@ message Event{
         EnergyChanged energy_changed = 6;
         CardsDiscarded cards_discarded = 7;
         BattleEnded battle_ended = 8;
+        TurnStarted turn_started = 9;
+        CardReturned card_returned = 10;
     }
 }
 
@@ -136,8 +179,13 @@ message TurnResult {
     BattleState state = 2;
 }
 
+message UndoCardRequest {
+    string session_id = 1;
+}
+
 service Game{
     rpc StartRun(StartRunRequest) returns (RunState);
     rpc PlayCard(PlayCardRequest) returns (TurnResult);
     rpc EndTurn (EndTurnRequest) returns (TurnResult);
+    rpc UndoCard(UndoCardRequest) returns (TurnResult);
 }
