@@ -63,6 +63,7 @@ ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
 ReadLine = Callable[[str], str]
 Write = Callable[[str], None]
 
+
 def _paint(text: str, style: str, color: bool) -> str:
     """Wrap `text` in an ANSI style when `color` is on, else return it unchanged."""
     if not color:

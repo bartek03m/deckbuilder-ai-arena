@@ -19,7 +19,7 @@ from salon.engine.turn import automaton_turn
 
 DECK_ID = "starter"
 ARENA_HP = 30
-MAX_ROUNDS = 200 # a battle still going after this many rounds counts as a stalemate
+MAX_ROUNDS = 200  # a battle still going after this many rounds counts as a stalemate
 MAX_SEED = 2**31 - 1
 
 
@@ -38,6 +38,7 @@ class ArenaReport:
     def average_rounds(self) -> float:
         """Average number of rounds per battle."""
         return self.total_rounds / self.games
+
     @property
     def stalemate_percent(self) -> float:
         """Percent of battles stopped at MAX_ROUNDS."""
@@ -67,7 +68,7 @@ def play_battle(
         if for_player:
             bot = player_bot
         state, _ = automaton_turn(state, bot, for_player=for_player)
-    return state.result, state.round
+    return state.result, min(state.round, MAX_ROUNDS)
 
 
 def run_arena(name_a: str, name_b: str, games: int, seed: int) -> ArenaReport:

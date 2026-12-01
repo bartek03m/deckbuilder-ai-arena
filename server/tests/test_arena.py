@@ -74,7 +74,7 @@ def test_player_loss_counts_for_the_side_a_played(monkeypatch: pytest.MonkeyPatc
 
 def test_unfinished_battles_count_as_draws(monkeypatch: pytest.MonkeyPatch) -> None:
     """A battle still ongoing at the round limit is a draw and a stalemate."""
-    monkeypatch.setattr(arena, "play_battle", fake_play_battle(BattleResult.ONGOING, 201, []))
+    monkeypatch.setattr(arena, "play_battle", fake_play_battle(BattleResult.ONGOING, 200, []))
     report = run_arena("cog", "cog", 3, 0)
     assert report.draws == 3
     assert report.a_wins == 0
@@ -104,7 +104,7 @@ def test_play_battle_stops_at_round_limit(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(arena, "MAX_ROUNDS", 5)
     result, rounds = play_battle("passive", "passive", True, 1, 2, 3)
     assert result == BattleResult.ONGOING
-    assert rounds == 6
+    assert rounds == 5
 
 
 def test_report_average_and_stalemate_percent() -> None:
