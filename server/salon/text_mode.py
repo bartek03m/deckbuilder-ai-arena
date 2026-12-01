@@ -16,8 +16,8 @@ import random
 import sys
 from collections.abc import Callable, Iterable
 
-from salon.automata.cog import Cog
-from salon.automata.interface import Action, Automaton, EndTurn, PlayCard
+from salon.automata.interface import Action, EndTurn, PlayCard
+from salon.automata.registry import AUTOMATA, UnknownAutomatonError, create_automaton
 from salon.cards import CardDef, Color, Tab, load_deck
 from salon.engine.apply import apply
 from salon.engine.battle import create_battle
@@ -35,8 +35,6 @@ from salon.engine.events import (
 from salon.engine.rules import legal_actions
 from salon.engine.state import BattleResult, BattleState, GameCard, SideState
 from salon.engine.turn import automaton_turn
-
-AUTOMATA: dict[str, Callable[[int], Automaton]] = {"cog": Cog}
 
 DECK_ID = "starter"
 PLAYER_HP = 50
@@ -64,20 +62,6 @@ ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
 
 ReadLine = Callable[[str], str]
 Write = Callable[[str], None]
-
-
-class UnknownAutomatonError(ValueError):
-    """The requested automaton name is not in the registry."""
-
-
-def create_automaton(name: str, seed: int) -> Automaton:
-    """Create the automaton registered under `name`, seeded with `seed`."""
-    key = name.strip().lower()
-    if key not in AUTOMATA:
-        available = ", ".join(sorted(AUTOMATA))
-        raise UnknownAutomatonError(f"unknown automaton '{name}', available: {available}")
-    return AUTOMATA[key](seed)
-
 
 def _paint(text: str, style: str, color: bool) -> str:
     """Wrap `text` in an ANSI style when `color` is on, else return it unchanged."""
