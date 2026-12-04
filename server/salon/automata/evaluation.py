@@ -1,6 +1,5 @@
 """Helpers that compute move effects from an Observation only, shared by automata."""
 
-
 from salon.automata.interface import Observation, PlayCard, CardView
 from salon.cards import Color, Tab
 
@@ -51,12 +50,12 @@ def play_effects(obs: Observation, action: PlayCard) -> tuple[int, int, int]:
 
 
 def row_effects(obs: Observation) -> tuple[int, int, int]:
-    """Return (damage, shield, draw) the current row gives on Attack."""
+    """Return (damage, shield, draw) the cards in the row add."""
     damage = 0
     shield = 0
     draw = 0
 
-    for card, tab in zip(obs.row, obs.row_tabs):
+    for card, tab in zip(obs.row, obs.row_tabs, strict=True):
         damage += card.damage
         shield += card.shield
         draw += card.draw

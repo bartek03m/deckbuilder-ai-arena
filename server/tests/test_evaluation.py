@@ -138,3 +138,15 @@ def test_row_effects_sum_cards_and_tabs():
         row_tabs=(None, Tab(Color.BLUE, 1), Tab(Color.GREEN, 3)),
     )
     assert row_effects(obs) == (5, 4 + 3, 2 + 1)
+
+
+def test_play_tab_rejects_tab_color_without_matching_tab():
+    obs = _obs_with(STRIKE, BLOCK)
+    with pytest.raises(ValueError):
+        play_tab(obs, PlayCard(card_uid=2, tab_color=Color.BLUE))
+
+
+def test_row_effects_reject_row_tabs_of_other_length():
+    obs = replace(_empty_obs(), row=(STRIKE, BLOCK), row_tabs=(None,))
+    with pytest.raises(ValueError):
+        row_effects(obs)

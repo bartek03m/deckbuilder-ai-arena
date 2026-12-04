@@ -2,10 +2,11 @@
 
 from dataclasses import replace
 
+import pytest
 from hypothesis import given, settings, strategies as st
 
 from salon.automata.cog import Cog
-from salon.automata.custodian import Custodian
+from salon.automata.custodian import Custodian, _threat
 from salon.automata.interface import CardView, EndTurn, Observation, PlayCard, SideView
 from salon.cards import Color, Tab, load_deck
 from salon.engine.apply import apply
@@ -18,8 +19,8 @@ from salon.engine.state import BattleResult
 MAX_STEPS = 1000
 
 
-def _side(hp: int = 50) -> SideView:
-    return SideView(hp=hp, max_hp=50, shield=0, energy=3, deck_count=5, discard_count=0)
+def _side(hp: int = 50, shield: int = 0) -> SideView:
+    return SideView(hp=hp, max_hp=50, shield=shield, energy=3, deck_count=5, discard_count=0)
 
 
 def _empty_obs() -> Observation:
@@ -140,3 +141,78 @@ def test_custodian_vs_cog_battle_ends(seed):
         state, _ = apply(state, action)
 
     assert state.result != BattleResult.ONGOING
+
+
+@pytest.mark.parametrize(
+    ("backs", "expected"),
+    [
+        ((), 0),
+        (((Color.GREEN,), (Color.BLUE,)), 0),
+        (((Color.RED,),), 5),
+        (((Color.PURPLE,),), 5),
+        (((Color.RED, Color.BLUE),), 5),
+        (((Color.RED,),) * 5, 15),
+    ],
+)
+def test_threat_counts_red_and_purple_backs_up_to_three(backs, expected):
+    obs = replace(_empty_obs(), opponent_hand=backs)
+    assert _threat(obs) == expected
+
+
+@given(st.integers())
+def test_custodian_does_not_play_damage_into_full_shield(seed):
+    weak_strike = _card(3, (Color.RED,), damage=2)
+    obs = replace(_empty_obs(), opponent=_side(shield=10), hand=(weak_strike,))
+    legal = [PlayCard(card_uid=3, connect=False), EndTurn()]
+    assert Custodian(seed).choose_action(obs, legal) == EndTurn()
+
+
+@pytest.mark.parametrize(("hp", "expected"), [(3, PLAY_STRIKE), (4, PLAY_BLOCK)])
+def test_custodian_kill_counts_only_damage_through_shield(hp, expected):
+    obs = replace(
+        _empty_obs(),
+        opponent=_side(hp=hp, shield=2),
+        hand=(STRIKE, BLOCK),
+        opponent_hand=RED_BACKS,
+    )
+    legal = [PLAY_STRIKE, PLAY_BLOCK, EndTurn()]
+    assert Custodian(0).choose_action(obs, legal) == expected
+
+
+@given(st.integers())
+def test_custodian_scores_shield_against_what_the_row_already_has(seed):
+    second_block = _card(3, (Color.GREEN,), shield=4)
+    obs = replace(
+        _empty_obs(),
+        hand=(STRIKE, second_block),
+        row=(BLOCK,),
+        row_tabs=(None,),
+        opponent_hand=((Color.RED,),),
+    )
+    legal = [PLAY_STRIKE, PlayCard(card_uid=3, connect=False), EndTurn()]
+    assert Custodian(seed).choose_action(obs, legal) == PLAY_STRIKE
+
+
+@given(st.integers())
+def test_custodian_prefers_connecting_the_same_card(seed):
+    green_tab_strike = _card(1, (Color.RED,), damage=5, tabs=(Tab(Color.GREEN, 3),))
+    obs = replace(
+        _empty_obs(),
+        hand=(BLOCK,),
+        row=(green_tab_strike,),
+        row_tabs=(None,),
+        opponent_hand=RED_BACKS,
+    )
+    connected = PlayCard(card_uid=2, connect=True)
+    legal = [PLAY_BLOCK, connected, EndTurn()]
+    assert Custodian(seed).choose_action(obs, legal) == connected
+
+
+@given(st.integers())
+def test_custodian_plays_card_only_for_the_chain_it_leaves(seed):
+    red_tab_block = _card(3, (Color.GREEN,), shield=4, tabs=(Tab(Color.RED, 3),))
+    obs = replace(_empty_obs(), hand=(red_tab_block, STRIKE))
+    play_red_tab_block = PlayCard(card_uid=3, connect=False)
+    # STRIKE is not in legal, so only the chain bonus can make the block worth playing
+    legal = [play_red_tab_block, EndTurn()]
+    assert Custodian(seed).choose_action(obs, legal) == play_red_tab_block

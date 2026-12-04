@@ -3,6 +3,7 @@
 Scores every legal play with an evaluation function and plays the best one.
 """
 
+import math
 import random
 
 from salon.automata.interface import EndTurn, Observation, PlayCard, Action
@@ -89,5 +90,5 @@ class Custodian:
         if best <= 0:
             return EndTurn()
 
-        best_plays = [a for a, s in zip(plays, scores) if s == best]
+        best_plays = [a for a, s in zip(plays, scores) if math.isclose(s, best)]
         return self.rng.choice(best_plays)
