@@ -9,10 +9,11 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from salon.automata.cog import Cog
+from salon.automata.custodian import Custodian
 from salon.automata.interface import Automaton
 
 
-AUTOMATA: dict[str, Callable[[int], Automaton]] = {"cog": Cog}
+AUTOMATA: dict[str, Callable[[int], Automaton]] = {"cog": Cog, "custodian": Custodian}
 
 
 class UnknownAutomatonError(ValueError):

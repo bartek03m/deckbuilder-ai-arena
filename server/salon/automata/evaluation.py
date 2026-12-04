@@ -1,0 +1,78 @@
+"""Helpers that compute move effects from an Observation only, shared by automata."""
+
+from salon.automata.interface import Observation, PlayCard, CardView
+from salon.cards import Color, Tab
+
+
+def play_tab(obs: Observation, action: PlayCard) -> Tab | None:
+    """Return the tab this play activates, or None for a new chain."""
+    if not action.connect or not obs.row:
+        return None
+
+    card = _hand_card(obs, action.card_uid)
+    tabs = [tab for tab in obs.row[-1].tabs if tab.color in card.colors]
+
+    if action.tab_color is None:
+        return tabs[0]
+    for tab in tabs:
+        if tab.color == action.tab_color:
+            return tab
+    raise ValueError(f"no tab of color {action.tab_color}")
+
+
+def play_cost(obs: Observation, action: PlayCard) -> int:
+    """Return the energy this play costs."""
+    card = _hand_card(obs, action.card_uid)
+    cost = card.cost
+
+    if play_tab(obs, action) is not None:
+        return max(0, cost - 1)
+    return cost
+
+
+def play_effects(obs: Observation, action: PlayCard) -> tuple[int, int, int]:
+    """Return (damage, shield, draw) this play adds to the row."""
+    card = _hand_card(obs, action.card_uid)
+    damage = card.damage
+    shield = card.shield
+    draw = card.draw
+    tab = play_tab(obs, action)
+
+    if tab is not None:
+        if tab.color == Color.RED:
+            damage += tab.value
+        elif tab.color == Color.GREEN:
+            shield += tab.value
+        elif tab.color == Color.BLUE:
+            draw += tab.value
+
+    return damage, shield, draw
+
+
+def row_effects(obs: Observation) -> tuple[int, int, int]:
+    """Return (damage, shield, draw) the cards in the row add."""
+    damage = 0
+    shield = 0
+    draw = 0
+
+    for card, tab in zip(obs.row, obs.row_tabs, strict=True):
+        damage += card.damage
+        shield += card.shield
+        draw += card.draw
+
+        if tab is not None:
+            if tab.color == Color.RED:
+                damage += tab.value
+            elif tab.color == Color.GREEN:
+                shield += tab.value
+            elif tab.color == Color.BLUE:
+                draw += tab.value
+
+    return damage, shield, draw
+
+
+def _hand_card(obs: Observation, uid: int) -> CardView:
+    for card in obs.hand:
+        if card.uid == uid:
+            return card
+    raise ValueError(f"card {uid} is not in hand")
