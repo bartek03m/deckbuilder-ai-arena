@@ -8,7 +8,7 @@ from salon.engine.apply import apply
 from salon.engine.battle import create_battle
 from salon.engine.events import CardPlayed, CardsDiscarded, EnergyChanged, TabActivated
 from salon.engine.rules import legal_actions
-from salon.engine.state import BattleResult, GameCard, RowCard
+from salon.engine.state import BattleResult, GameCard, RowCard, DamageSource
 
 STRIKE = CardDef("strike", "Strike", (Color.RED,), 1, 5, 0, 0, "starter")
 BLOCK = CardDef("block", "Block", (Color.GREEN,), 1, 0, 5, 0, "starter")
@@ -205,7 +205,7 @@ def test_attack_from_the_rules_example():
     assert s.enemy.hp == 30 - 12
     assert s.round == 1
     damage = [e for e in events if isinstance(e, Damage)]
-    assert damage == [Damage(to_player=False, amount=12, absorbed=0)]
+    assert damage == [Damage(to_player=False, amount=12, absorbed=0, hp=18, shield=0)]
     assert s.player.shield == 5 + 2          # Block 5 + green tab 2
     assert s.player.energy == 2              # 1 + 0 + 0 spent
 
@@ -224,7 +224,7 @@ def test_shield_absorbs_damage():
     s = battle(hand=[strike])
     s.enemy.shield = 3
     s, events = play_and_end(s, (strike, False))
-    assert Damage(to_player=False, amount=5, absorbed=3) in events
+    assert Damage(to_player=False, amount=5, absorbed=3, hp=28, shield=0) in events
     assert s.enemy.hp == 30 - 2
     assert s.enemy.shield == 0
 
@@ -332,4 +332,40 @@ def test_random_games_keep_the_rules(seed):
             assert ended[-1] and sum(ended) == 1
         else:
             assert not any(ended)
+        for e in events:                          # Damage reports the hit side's HP after the blow
+            if isinstance(e, Damage):
+                hit = new.player if e.to_player else new.enemy
+                assert e.hp == hit.hp
         s = new
+
+def test_damage_reports_shield_left_after_the_blow():
+    # Shield 8, hit for 5: shield absorbs everything and 3 is left
+    strike = card(100, STRIKE)
+    s = battle(hand=[strike])
+    s.enemy.shield = 8
+    s, events = play_and_end(s, (strike, False))
+    damage = next(e for e in events if isinstance(e, Damage))
+    assert damage == Damage(to_player=False, amount=5, absorbed=5, hp=30, shield=3)
+    assert damage.source == DamageSource.ATTACK
+    # the shield disappears only at the start of the enemy's turn, with its own event
+    assert events.index(ShieldChanged(player=False, value=0)) > events.index(damage)
+
+
+def test_damage_to_the_player_reports_player_hp():
+    s = battle(hand=[])
+    s.player.hp = 20
+    s.player.shield = 2
+    s.enemy.hand = [card(200, STRIKE)]
+    s, _ = apply(s, EndTurn())                               # automaton's turn
+    s, _ = apply(s, PlayCard(card_uid=200, connect=False))
+    s, events = apply(s, EndTurn())
+    assert Damage(to_player=True, amount=5, absorbed=2, hp=17, shield=0) in events
+
+
+def test_lethal_damage_reports_zero_hp():
+    strike = card(100, STRIKE)
+    s = battle(hand=[strike])
+    s.enemy.hp = 3
+    s, events = play_and_end(s, (strike, False))
+    assert events[-2:] == [Damage(to_player=False, amount=5, absorbed=0, hp=0, shield=0),
+                           BattleEnded(BattleResult.WON)]

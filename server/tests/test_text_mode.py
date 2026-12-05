@@ -789,12 +789,13 @@ def test_rainbow_tab_keeps_its_label() -> None:
 
 def test_damage_event_marks_damage_amount() -> None:
     """The damage amount is colored and the sentence reads the same without codes."""
-    event = Damage(to_player=False, amount=4, absorbed=1)
+    event = Damage(to_player=False, amount=4, absorbed=1, hp=20, shield=2)
     plain = format_event(event)
     colored = format_event(event, color=True)
     assert ESCAPE_CHAR in colored
     assert strip_ansi(colored) == plain
     assert "4 damage" in plain
+    assert "HP 20, shield 2" in plain
 
 
 @pytest.mark.parametrize(

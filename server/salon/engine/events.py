@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Union
 from salon.cards import Tab
-from salon.engine.state import GameCard, BattleResult
+from salon.engine.state import GameCard, BattleResult, DamageSource
 
 
 @dataclass(frozen=True)
@@ -20,7 +20,10 @@ class TabActivated:
 class Damage:
     to_player: bool
     amount: int
-    absorbed: int
+    absorbed: int = 0
+    hp: int = 0
+    shield: int = 0
+    source: DamageSource = DamageSource.ATTACK
 
 @dataclass(frozen=True)
 class ShieldChanged:

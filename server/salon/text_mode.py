@@ -240,7 +240,8 @@ def format_event(event: Event, color: bool = False) -> str:
         return f"Tab activated: {format_tab(event.tab, color)}"
     if isinstance(event, Damage):
         damage = _paint(f"{event.amount} damage", ATTACK_STYLE, color)
-        return f"{_side_name(event.to_player)} takes {damage} ({event.absorbed} absorbed by shield)"
+        return (f"{_side_name(event.to_player)} takes {damage} "
+        f"({event.absorbed} absorbed by shield), HP {event.hp}, shield {event.shield}")
     if isinstance(event, ShieldChanged):
         return f"{_side_name(event.player)} shield is now {event.value}"
     if isinstance(event, CardsDrawn):
