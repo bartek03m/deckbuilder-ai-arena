@@ -11,6 +11,10 @@ class BattleResult(str, Enum):
     WON = "won"
     LOST = "lost"
 
+class DamageSource(str, Enum):
+    ATTACK = "attack"
+    SUDDEN_DEATH = "sudden_death"
+
 @dataclass(frozen=True) # frozen means not changeable after creation
 class GameCard:
     """concrete card in a battle"""

@@ -6,7 +6,7 @@ from salon_proto import game_pb2 as pb
 
 from salon.cards import Color, Tab
 from salon.engine import events as ev
-from salon.engine.state import BattleResult, BattleState, GameCard, SideState
+from salon.engine.state import BattleResult, BattleState, GameCard, SideState, DamageSource
 
 _COLOR_TO_PB = {
     Color.RED: pb.COLOR_RED,
@@ -21,6 +21,11 @@ _RESULT_TO_PB = {
     BattleResult.ONGOING: pb.BATTLE_RESULT_ONGOING,
     BattleResult.WON: pb.BATTLE_RESULT_WON,
     BattleResult.LOST: pb.BATTLE_RESULT_LOST,
+}
+
+_DAMAGE_SOURCE_TO_PB = {
+    DamageSource.ATTACK: pb.DAMAGE_SOURCE_ATTACK,
+    DamageSource.SUDDEN_DEATH: pb.DAMAGE_SOURCE_SUDDEN_DEATH,
 }
 
 
@@ -95,7 +100,7 @@ def event_to_proto(event: ev.Event) -> pb.Event:
             card_uid=event.card_uid, tab=tab_to_proto(event.tab)))
     if isinstance(event, ev.Damage):
         return pb.Event(damage=pb.Damage(
-            to_player=event.to_player, amount=event.amount, absorbed=event.absorbed))
+            to_player=event.to_player, amount=event.amount, absorbed=event.absorbed, hp=event.hp, shield=event.shield, source=_DAMAGE_SOURCE_TO_PB[event.source]))
     if isinstance(event, ev.ShieldChanged):
         return pb.Event(shield_changed=pb.ShieldChanged(player=event.player, value=event.value))
     if isinstance(event, ev.CardsDrawn):

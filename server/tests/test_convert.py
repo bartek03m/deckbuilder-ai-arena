@@ -9,10 +9,10 @@ from salon.automata.cog import Cog
 from salon.cards import Color, Tab, load_deck
 from salon.engine.apply import apply
 from salon.engine.battle import create_battle
-from salon.engine.events import BattleEnded, TabActivated
+from salon.engine.events import BattleEnded, TabActivated, Damage
 from salon.engine.observation import observe
 from salon.engine.rules import legal_actions
-from salon.engine.state import BattleResult
+from salon.engine.state import BattleResult, DamageSource
 from salon.grpc_server import convert
 
 MAX_STEPS = 1000
@@ -81,6 +81,16 @@ def test_tab_activated_event():
     assert msg.tab_activated.tab.color == pb.COLOR_GREEN
     assert msg.tab_activated.tab.value == 2
 
+@pytest.mark.parametrize(("source", "expected"), [
+    (DamageSource.ATTACK, pb.DAMAGE_SOURCE_ATTACK),
+    (DamageSource.SUDDEN_DEATH, pb.DAMAGE_SOURCE_SUDDEN_DEATH),
+])
+def test_damage_event(source, expected):
+    event = Damage(to_player=True, amount=5, absorbed=2, hp=17, shield=1, source=source)
+    msg = convert.event_to_proto(event).damage
+    assert msg.to_player is True
+    assert (msg.amount, msg.absorbed, msg.hp, msg.shield) == (5, 2, 17, 1)
+    assert msg.source == expected
 
 def test_battle_ended_event():
     msg = convert.event_to_proto(BattleEnded(BattleResult.LOST))

@@ -72,7 +72,7 @@ def _end_turn(state: BattleState, events: list[Event]) -> None:
         absorbed = min(enemy.shield, damage)
         enemy.shield -= absorbed
         enemy.hp = max(0, enemy.hp - (damage - absorbed))
-        events.append(Damage(to_player=not player, amount=damage, absorbed=absorbed))
+        events.append(Damage(to_player=not player, amount=damage, absorbed=absorbed, hp=enemy.hp, shield=enemy.shield))
         if enemy.hp == 0:
             state.result = BattleResult.WON if player else BattleResult.LOST
             events.append(BattleEnded(state.result))
