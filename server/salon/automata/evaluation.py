@@ -2,6 +2,7 @@
 
 from salon.automata.interface import Observation, PlayCard, CardView
 from salon.cards import Color, Tab
+from salon.engine.battle import MAX_HAND, TURN_DRAW
 
 
 def play_tab(obs: Observation, action: PlayCard) -> Tab | None:
@@ -70,6 +71,14 @@ def row_effects(obs: Observation) -> tuple[int, int, int]:
 
     return damage, shield, draw
 
+
+def useful_draw(hand_size: int, draw: int) -> int:
+    """Return how many of `draw` extra cards fit in the hand after the base turn draw.
+
+    `hand_size` is the hand at the end of the turn, without the played cards.
+    """
+    room = MAX_HAND - hand_size - TURN_DRAW  # the base draw fills the hand first
+    return max(0, min(draw, room))
 
 def _hand_card(obs: Observation, uid: int) -> CardView:
     for card in obs.hand:

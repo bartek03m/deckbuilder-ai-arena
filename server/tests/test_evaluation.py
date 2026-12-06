@@ -4,9 +4,10 @@ from dataclasses import replace
 
 import pytest
 
-from salon.automata.evaluation import play_cost, play_effects, play_tab, row_effects
+from salon.automata.evaluation import play_cost, play_effects, play_tab, row_effects, useful_draw
 from salon.automata.interface import CardView, Observation, PlayCard, SideView
 from salon.cards import Color, Tab
+from salon.engine.battle import MAX_HAND, TURN_DRAW
 
 
 def _empty_obs() -> Observation:
@@ -150,3 +151,17 @@ def test_row_effects_reject_row_tabs_of_other_length():
     obs = replace(_empty_obs(), row=(STRIKE, BLOCK), row_tabs=(None,))
     with pytest.raises(ValueError):
         row_effects(obs)
+
+
+@pytest.mark.parametrize(
+    ("hand_size", "draw", "expected"),
+    [
+        (MAX_HAND - TURN_DRAW - 2, 1, 1),  # everything fits
+        (MAX_HAND - TURN_DRAW - 1, 2, 1),  # only part fits
+        (MAX_HAND - TURN_DRAW, 2, 0),  # the base draw fills the hand exactly
+        (MAX_HAND - 1, 2, 0),  # the base draw does not even fit
+        (0, 0, 0),  # nothing extra to draw
+    ],
+)
+def test_useful_draw_counts_only_cards_that_fit_in_hand(hand_size, draw, expected):
+    assert useful_draw(hand_size, draw) == expected

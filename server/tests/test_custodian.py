@@ -10,7 +10,7 @@ from salon.automata.custodian import Custodian, _threat
 from salon.automata.interface import CardView, EndTurn, Observation, PlayCard, SideView
 from salon.cards import Color, Tab, load_deck
 from salon.engine.apply import apply
-from salon.engine.battle import create_battle
+from salon.engine.battle import MAX_HAND, create_battle
 from salon.engine.observation import observe
 from salon.engine.rules import legal_actions
 from salon.engine.state import BattleResult
@@ -44,6 +44,7 @@ def _card(
     colors: tuple[Color, ...],
     damage: int = 0,
     shield: int = 0,
+    draw: int = 0,
     tabs: tuple[Tab, ...] = (),
 ) -> CardView:
     return CardView(
@@ -54,7 +55,7 @@ def _card(
         cost=1,
         damage=damage,
         shield=shield,
-        draw=0,
+        draw=draw,
         tabs=tabs,
     )
 
@@ -216,3 +217,36 @@ def test_custodian_plays_card_only_for_the_chain_it_leaves(seed):
     # STRIKE is not in legal, so only the chain bonus can make the block worth playing
     legal = [play_red_tab_block, EndTurn()]
     assert Custodian(seed).choose_action(obs, legal) == play_red_tab_block
+
+
+PONDER = _card(4, (Color.BLUE,), draw=2)
+PLAY_PONDER = PlayCard(card_uid=4, connect=False)
+FILLER = tuple(_card(10 + i, (Color.GREEN,)) for i in range(MAX_HAND - 1))
+
+
+@pytest.mark.parametrize(
+    ("hand", "expected"),
+    [
+        ((PONDER,), PLAY_PONDER),  # empty hand after the play: both cards fit
+        ((PONDER, *FILLER), EndTurn()),  # full hand: the base draw already fills it
+    ],
+)
+def test_custodian_values_draw_only_if_cards_fit_in_hand(hand, expected):
+    obs = replace(_empty_obs(), hand=hand)
+    # the filler cards are not in legal, so only the draw value decides
+    legal = [PLAY_PONDER, EndTurn()]
+    assert Custodian(0).choose_action(obs, legal) == expected
+
+
+@pytest.mark.parametrize(
+    ("row", "expected"),
+    [
+        ((), PLAY_PONDER),  # one free slot: the first extra card fits
+        ((_card(5, (Color.BLUE,), draw=2),), EndTurn()),  # the row already fills that slot
+    ],
+)
+def test_custodian_values_draw_against_what_the_row_already_draws(row, expected):
+    hand = (PONDER, *FILLER[:3])
+    obs = replace(_empty_obs(), hand=hand, row=row, row_tabs=(None,) * len(row))
+    legal = [PLAY_PONDER, EndTurn()]
+    assert Custodian(0).choose_action(obs, legal) == expected

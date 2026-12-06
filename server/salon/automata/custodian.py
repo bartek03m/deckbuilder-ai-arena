@@ -7,7 +7,7 @@ import math
 import random
 
 from salon.automata.interface import EndTurn, Observation, PlayCard, Action
-from salon.automata.evaluation import play_cost, play_effects, row_effects
+from salon.automata.evaluation import play_cost, play_effects, row_effects, useful_draw
 from salon.cards import Color
 
 
@@ -66,8 +66,10 @@ def _score(obs: Observation, action: PlayCard) -> float:
     row_damage, row_shield, row_draw = row_effects(obs)
     damage, shield, draw = play_effects(obs, action)
 
-    before = _row_value(obs, row_damage, row_shield, row_draw)
-    after = _row_value(obs, row_damage + damage, row_shield + shield, row_draw + draw)
+    hand_size = len(obs.hand) - 1  # -1 because the played card leaves the hand
+    before = _row_value(obs, row_damage, row_shield, useful_draw(hand_size, row_draw))
+    after = _row_value(obs, row_damage + damage, row_shield + shield,
+                       useful_draw(hand_size, row_draw + draw))
     score = after - before - play_cost(obs, action) * COST_WEIGHT
     if _leave_chain(obs, action):
         score += CHAIN_BONUS
