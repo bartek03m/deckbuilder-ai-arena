@@ -96,3 +96,9 @@ jobs:
         env:
           SLN: ${{ steps.sln.outputs.file }}
         run: dotnet build "$SLN" --no-restore --configuration Debug
+
+      - name: Test
+        if: steps.sln.outputs.file != ''
+        env:
+          SLN: ${{ steps.sln.outputs.file }}
+        run: dotnet test "$SLN" --no-build --configuration Debug
