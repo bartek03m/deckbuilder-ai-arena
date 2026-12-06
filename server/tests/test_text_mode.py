@@ -436,7 +436,7 @@ def sample_events() -> list[Event]:
     return [
         CardPlayed(True, card),
         TabActivated(card.uid, Tab(Color.RED, 2)),
-        Damage(False, 5, 2),
+        Damage(False, 5, 2, 25, 0),
         ShieldChanged(True, 3),
         CardsDrawn(False, 2),
         EnergyChanged(True, 4),

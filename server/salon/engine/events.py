@@ -20,9 +20,9 @@ class TabActivated:
 class Damage:
     to_player: bool
     amount: int
-    absorbed: int = 0
-    hp: int = 0
-    shield: int = 0
+    absorbed: int
+    hp: int
+    shield: int
     source: DamageSource = DamageSource.ATTACK
 
 @dataclass(frozen=True)
