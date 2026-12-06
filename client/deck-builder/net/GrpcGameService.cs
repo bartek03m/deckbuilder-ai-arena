@@ -28,6 +28,10 @@ public sealed class GrpcGameService : IGameService
 	public Task<TurnResult> EndTurnAsync(string sessionId) =>
 		_client.EndTurnAsync(new EndTurnRequest { SessionId = sessionId }, deadline: Deadline()).ResponseAsync;
 
+	//Until DAA-114 the Python server anwsers UNIMPLEMENTED here
+	public Task<TurnResult> UndoCardAsync(string sessionId) =>
+		_client.UndoCardAsync(new UndoCardRequest { SessionId = sessionId }, deadline: Deadline()).ResponseAsync;
+
 	public void Dispose() => _channel.Dispose();
 
 	private static DateTime Deadline() => DateTime.UtcNow.Add(CallTimeout);
