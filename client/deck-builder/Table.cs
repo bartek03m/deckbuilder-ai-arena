@@ -8,6 +8,8 @@ using ProtoCard = Salon.Proto.Card;
 using ProtoSide = Salon.Proto.Side;
 using Grpc.Core;
 using ProtoEvent = Salon.Proto.Event;
+using ProtoColor = Salon.Proto.Color;
+
 public partial class Table : Control
 {
 	// CARD SCENE
@@ -253,11 +255,14 @@ public partial class Table : Control
 		}
 		else if (_enemyHandContainer.GetChildCount() > 0)
 		{
-			RemoveCardNode(_enemyHandContainer, _enemyHandContainer.GetChild(0));
+			var match = FindCardBack(_enemyHandContainer, played.Card.Colors);
+    		RemoveCardNode(_enemyHandContainer, match ?? _enemyHandContainer.GetChild(0));
 		}
 
 		AddRowCard(played.Card);
 	}
+
+	
 
 	//Cards in the row only show what was played, ignore the mouse (later changed when undo comes probably...)
 	private void AddRowCard(ProtoCard data)
@@ -294,6 +299,10 @@ public partial class Table : Control
 	private static Card FindCard(Node container, int uid) =>
 		container.GetChildren().OfType<Card>().FirstOrDefault(c => c.CardUid == uid);
 	
+	private static Card FindCardBack(Node container, IReadOnlyList<ProtoColor> colors) =>
+		container.GetChildren().OfType<Card>().FirstOrDefault(c => c.ShownColors.SequenceEqual(colors));
+
+
 	private static void RemoveCardNode(Node container, Node card)
 	{
 		container.RemoveChild(card);

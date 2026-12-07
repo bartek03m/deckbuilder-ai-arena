@@ -156,6 +156,7 @@ public partial class Card : ColorRect
 	/// </summary>
 	
 	public int CardUid => _cardUid;
+	public IReadOnlyList<ProtoColor> ShownColors => _currentColors;
 
 	/// <summary>
 	/// Returns the background color of a card based on its base colors from the proto.
