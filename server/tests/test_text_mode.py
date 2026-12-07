@@ -34,7 +34,7 @@ from salon.engine.events import (
 )
 from salon.engine.observation import observe
 from salon.engine.rules import legal_actions
-from salon.engine.state import BattleResult, BattleState, GameCard, RowCard
+from salon.engine.state import BattleResult, BattleState, DamageSource, GameCard, RowCard
 from salon.engine.turn import automaton_turn
 from salon.grpc_server import servicer as servicer_module
 from salon.grpc_server.servicer import Game
@@ -798,6 +798,16 @@ def test_damage_event_marks_damage_amount() -> None:
     assert strip_ansi(colored) == plain
     assert "4 damage" in plain
     assert "HP 20, shield 2" in plain
+
+
+def test_sudden_death_damage_names_its_source() -> None:
+    """Sudden death damage reads differently from an attack and skips the shield part."""
+    event = Damage(to_player=True, amount=6, absorbed=0, hp=1, shield=0,
+                   source=DamageSource.SUDDEN_DEATH)
+    plain = format_event(event)
+    assert "sudden death" in plain
+    assert "HP 1" in plain
+    assert "absorbed" not in plain
 
 
 @pytest.mark.parametrize(

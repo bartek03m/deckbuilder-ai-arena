@@ -34,7 +34,7 @@ from salon.engine.events import (
     TurnStarted,
 )
 from salon.engine.rules import legal_actions
-from salon.engine.state import BattleResult, BattleState, GameCard, SideState
+from salon.engine.state import BattleResult, BattleState, DamageSource, GameCard, SideState
 from salon.engine.turn import automaton_turn
 
 DECK_ID = "starter"
@@ -240,6 +240,9 @@ def format_event(event: Event, color: bool = False) -> str:
     if isinstance(event, TabActivated):
         return f"Tab activated: {format_tab(event.tab, color)}"
     if isinstance(event, Damage):
+        if event.source == DamageSource.SUDDEN_DEATH:
+            loss = _paint(f"{event.amount} HP", ATTACK_STYLE, color)
+            return f"{_side_name(event.to_player)} loses {loss} to sudden death, HP {event.hp}"
         damage = _paint(f"{event.amount} damage", ATTACK_STYLE, color)
         return (f"{_side_name(event.to_player)} takes {damage} "
         f"({event.absorbed} absorbed by shield), HP {event.hp}, shield {event.shield}")

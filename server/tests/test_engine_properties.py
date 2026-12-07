@@ -30,6 +30,10 @@ PROPERTY_SETTINGS = settings(deadline=None, max_examples=40)
 seeds = st.integers(min_value=0, max_value=10_000)
 start_hps = st.integers(min_value=5, max_value=40)
 
+MAX_SUDDEN_DEATH_HP = 60
+LAST_SUDDEN_DEATH_ROUND = 17  # 2 + 4 + ... + 16 = 72 >= 60
+SUDDEN_DEATH_STEPS = 2000  # enough actions for 17 full rounds
+
 
 def walk(battle: Decks, seed: int, hp: int, prefer_plays: bool = False) -> Iterator[Step]:
     """Start a battle with `hp` on both sides and play random legal actions in it."""
@@ -185,3 +189,14 @@ def test_end_turn_draws_the_expected_number_of_cards(
 
         assert drawn == expected_draw(before)
         assert len(new_mover.hand) == len(old_mover.hand) + drawn
+
+
+@PROPERTY_SETTINGS
+@given(seeds, battle_decks(), st.integers(min_value=1, max_value=MAX_SUDDEN_DEATH_HP))
+def test_every_battle_ends_by_round_17(seed: int, battle: Decks, hp: int) -> None:
+    """With HP up to 60 sudden death ends every battle by round 17 at the latest."""
+    state = create_battle(seed, battle[0], battle[1], player_hp=hp, enemy_hp=hp)
+    for _, _, after, _ in play_randomly(state, seed, SUDDEN_DEATH_STEPS):
+        state = after
+    assert state.result != BattleResult.ONGOING
+    assert state.round <= LAST_SUDDEN_DEATH_ROUND

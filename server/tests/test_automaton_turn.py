@@ -10,9 +10,10 @@ from salon.automata.cog import Cog
 from salon.automata.interface import Action, EndTurn, Observation, PlayCard
 from salon.engine import turn as turn_module
 from salon.engine.apply import apply
+from salon.engine.events import BattleEnded, Damage, EnergyChanged
 from salon.engine.observation import observe
 from salon.engine.rules import legal_actions
-from salon.engine.state import BattleResult, BattleState
+from salon.engine.state import BattleResult, BattleState, DamageSource
 from salon.engine.turn import automaton_turn
 from salon.grpc_server import convert
 from salon.grpc_server.servicer import Game
@@ -69,6 +70,20 @@ def test_automaton_turn_for_player_returns_at_once_on_enemy_turn() -> None:
     new_state, events = automaton_turn(state, Cog(4), for_player=True)
     assert new_state is state
     assert events == []
+
+
+def test_automaton_turn_ends_when_sudden_death_kills_the_next_side() -> None:
+    """The player can lose at the start of their turn, right after the automaton's turn."""
+    state = new_battle(4)
+    state.round = 10
+    state, _ = apply(state, EndTurn())      # the automaton's turn in round 10
+    state.enemy.hand = []                   # the automaton can only end the turn
+    state.player.hp = 4                     # exactly the round 11 loss
+    state, events = automaton_turn(state, Cog(4))
+    assert events[-1] == BattleEnded(BattleResult.LOST)
+    assert state.result == BattleResult.LOST
+    assert any(isinstance(e, Damage) and e.source == DamageSource.SUDDEN_DEATH for e in events)
+    assert not any(isinstance(e, EnergyChanged) and e.player for e in events)
 
 
 def test_automaton_turn_over_the_step_limit_raises_runtime_error(
