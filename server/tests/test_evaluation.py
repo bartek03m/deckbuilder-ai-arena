@@ -4,7 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from salon.automata.evaluation import play_cost, play_effects, play_tab, row_effects, useful_draw
+from salon.automata.evaluation import (
+    play_cost, play_effects, play_tab, row_effects, useful_draw)
 from salon.automata.interface import CardView, Observation, PlayCard, SideView
 from salon.cards import Color, Tab
 from salon.engine.battle import MAX_HAND, TURN_DRAW

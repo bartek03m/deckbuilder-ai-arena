@@ -1,6 +1,6 @@
 """Helpers that compute move effects from an Observation only, shared by automata."""
 
-from salon.automata.interface import Observation, PlayCard, CardView
+from salon.automata.interface import CardView, Observation, PlayCard
 from salon.cards import Color, Tab
 from salon.engine.battle import MAX_HAND, TURN_DRAW
 
@@ -34,20 +34,8 @@ def play_cost(obs: Observation, action: PlayCard) -> int:
 def play_effects(obs: Observation, action: PlayCard) -> tuple[int, int, int]:
     """Return (damage, shield, draw) this play adds to the row."""
     card = _hand_card(obs, action.card_uid)
-    damage = card.damage
-    shield = card.shield
-    draw = card.draw
-    tab = play_tab(obs, action)
-
-    if tab is not None:
-        if tab.color == Color.RED:
-            damage += tab.value
-        elif tab.color == Color.GREEN:
-            shield += tab.value
-        elif tab.color == Color.BLUE:
-            draw += tab.value
-
-    return damage, shield, draw
+    bonus_damage, bonus_shield, bonus_draw = _tab_bonus(play_tab(obs, action))
+    return card.damage + bonus_damage, card.shield + bonus_shield, card.draw + bonus_draw
 
 
 def row_effects(obs: Observation) -> tuple[int, int, int]:
@@ -57,17 +45,10 @@ def row_effects(obs: Observation) -> tuple[int, int, int]:
     draw = 0
 
     for card, tab in zip(obs.row, obs.row_tabs, strict=True):
-        damage += card.damage
-        shield += card.shield
-        draw += card.draw
-
-        if tab is not None:
-            if tab.color == Color.RED:
-                damage += tab.value
-            elif tab.color == Color.GREEN:
-                shield += tab.value
-            elif tab.color == Color.BLUE:
-                draw += tab.value
+        bonus_damage, bonus_shield, bonus_draw = _tab_bonus(tab)
+        damage += card.damage + bonus_damage
+        shield += card.shield + bonus_shield
+        draw += card.draw + bonus_draw
 
     return damage, shield, draw
 
@@ -80,7 +61,22 @@ def useful_draw(hand_size: int, draw: int) -> int:
     room = MAX_HAND - hand_size - TURN_DRAW  # the base draw fills the hand first
     return max(0, min(draw, room))
 
+
+def _tab_bonus(tab: Tab | None) -> tuple[int, int, int]:
+    """Return (damage, shield, draw) a tab adds, or zeros for no tab."""
+    if tab is None:
+        return 0, 0, 0
+    if tab.color == Color.RED:
+        return tab.value, 0, 0
+    if tab.color == Color.GREEN:
+        return 0, tab.value, 0
+    if tab.color == Color.BLUE:
+        return 0, 0, tab.value
+    return 0, 0, 0
+
+
 def _hand_card(obs: Observation, uid: int) -> CardView:
+    """Return the card with this uid from the hand."""
     for card in obs.hand:
         if card.uid == uid:
             return card

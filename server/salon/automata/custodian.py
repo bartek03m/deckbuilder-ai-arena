@@ -6,8 +6,8 @@ Scores every legal play with an evaluation function and plays the best one.
 import math
 import random
 
-from salon.automata.interface import EndTurn, Observation, PlayCard, Action
 from salon.automata.evaluation import play_cost, play_effects, row_effects, useful_draw
+from salon.automata.interface import Action, EndTurn, Observation, PlayCard
 from salon.cards import Color
 
 
@@ -77,6 +77,8 @@ def _score(obs: Observation, action: PlayCard) -> float:
 
 
 class Custodian:
+    """Greedy automaton that plays the best scored card."""
+
     name = "Custodian"
 
     def __init__(self, seed: int = 0):
