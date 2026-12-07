@@ -9,7 +9,7 @@ from salon.automata.cog import Cog
 from salon.cards import Color, Tab, load_deck
 from salon.engine.apply import apply
 from salon.engine.battle import create_battle
-from salon.engine.events import BattleEnded, TabActivated, Damage
+from salon.engine.events import BattleEnded, TabActivated, TurnStarted, Damage
 from salon.engine.observation import observe
 from salon.engine.rules import legal_actions
 from salon.engine.state import BattleResult, DamageSource
@@ -95,6 +95,12 @@ def test_damage_event(source, expected):
 def test_battle_ended_event():
     msg = convert.event_to_proto(BattleEnded(BattleResult.LOST))
     assert msg.battle_ended.result == pb.BATTLE_RESULT_LOST
+
+
+def test_turn_started_event():
+    msg = convert.event_to_proto(TurnStarted(player=True, round=10))
+    assert msg.turn_started.player is True
+    assert msg.turn_started.round == 10
 
 
 def test_unknown_event_is_rejected():
