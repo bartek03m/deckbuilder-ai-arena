@@ -1,5 +1,6 @@
 from salon.automata.interface import Action, PlayCard
-from salon.engine.events import CardPlayed, CardsDiscarded, EnergyChanged, Event, TabActivated, Damage, BattleEnded , ShieldChanged, CardsDrawn
+from salon.engine.events import (CardPlayed, CardsDiscarded, EnergyChanged, Event, 
+                                 TabActivated, Damage, BattleEnded , ShieldChanged, CardsDrawn, TurnStarted)
 from salon.engine.rules import legal_actions, matching_tabs
 from salon.engine.state import BattleState, RowCard, BattleResult
 from salon.cards import Color
@@ -96,6 +97,12 @@ def _end_turn(state: BattleState, events: list[Event]) -> None:
     if state.player_turn:
         state.round += 1
 
+    _start_turn(state, events)
+
+
+def _start_turn(state: BattleState, events: list[Event]) -> None:
+    """Start the active side's turn: reset its shield and give it energy."""
+    events.append(TurnStarted(player=state.player_turn, round=state.round))
     new_side = state.active_side
     if new_side.shield > 0:
         new_side.shield = 0

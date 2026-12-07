@@ -46,8 +46,13 @@ class CardsDiscarded:
     card_uids: tuple[int, ...] # unchangeable list of any length
 
 @dataclass(frozen=True)
+class TurnStarted:
+    player: bool
+    round: int
+
+@dataclass(frozen=True)
 class BattleEnded:
     result: BattleResult
 
 Event = Union[CardPlayed, TabActivated, Damage, ShieldChanged,      # Event can be any of the Union types
-              CardsDrawn, EnergyChanged, CardsDiscarded, BattleEnded]
+              CardsDrawn, EnergyChanged, CardsDiscarded, TurnStarted, BattleEnded]

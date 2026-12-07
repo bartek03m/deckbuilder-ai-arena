@@ -30,6 +30,7 @@ from salon.engine.events import (
     Event,
     ShieldChanged,
     TabActivated,
+    TurnStarted,
 )
 from salon.engine.observation import observe
 from salon.engine.rules import legal_actions
@@ -441,6 +442,7 @@ def sample_events() -> list[Event]:
         CardsDrawn(False, 2),
         EnergyChanged(True, 4),
         CardsDiscarded(True, (1, 2, 3)),
+        TurnStarted(False, 10),
         BattleEnded(BattleResult.WON),
     ]
 

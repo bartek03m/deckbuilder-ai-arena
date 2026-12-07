@@ -31,6 +31,7 @@ from salon.engine.events import (
     Event,
     ShieldChanged,
     TabActivated,
+    TurnStarted,
 )
 from salon.engine.rules import legal_actions
 from salon.engine.state import BattleResult, BattleState, GameCard, SideState
@@ -252,6 +253,8 @@ def format_event(event: Event, color: bool = False) -> str:
         return f"{_side_name(event.player)} discarded {_count_cards(len(event.card_uids))}"
     if isinstance(event, BattleEnded):
         return f"Battle ended: {event.result.value}"
+    if isinstance(event, TurnStarted):
+        return f"{_side_name(event.player)} turn starts (round {event.round})"
     raise TypeError(f"unknown event: {event!r}")
 
 

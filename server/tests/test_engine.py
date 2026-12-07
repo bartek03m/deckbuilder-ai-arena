@@ -1,9 +1,11 @@
 import copy
 
+import pytest
 from hypothesis import given, strategies as st
 
 from salon.cards import CardDef, CardInstance, Color, Tab
-from salon.engine.battle import MAX_HAND, START_HAND, draw_cards, create_battle
+from salon.engine.battle import (
+    MAX_HAND, START_HAND, draw_cards, create_battle, sudden_death_loss)
 
 STRIKE = CardDef("strike", "Strike", (Color.RED,), 1, 5, 0, 0, "starter")
 BLOCK = CardDef("block", "Block", (Color.GREEN,), 1, 0, 4, 0, "starter")
@@ -102,3 +104,16 @@ def test_deepcopy_behaves_the_same_and_is_independent():
 
     draw_cards(clone, clone.player, 1)           # change only the clone
     assert snapshot(original) != snapshot(clone)
+
+
+@pytest.mark.parametrize("round, expected", [
+    (1, 0),
+    (9, 0),
+    (10, 2),
+    (11, 4),
+    (12, 6),
+    (17, 16),
+])
+def test_sudden_death_loss_table(round: int, expected: int) -> None:
+    """No HP loss before round 10, then 2, 4, 6... growing by 2 each round."""
+    assert sudden_death_loss(round) == expected
