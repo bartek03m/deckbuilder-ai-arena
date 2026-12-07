@@ -40,7 +40,6 @@ def create_battle(
 
 
 def draw_cards(state: BattleState, side: SideState, count: int) -> list[GameCard]:
-    """HP lost at the start of a side's turn, growing from SUDDEN_DEATH_ROUND on."""
     drawn = []
     for i in range(count):
         if len(side.hand) >= MAX_HAND:
@@ -56,7 +55,9 @@ def draw_cards(state: BattleState, side: SideState, count: int) -> list[GameCard
         drawn.append(card)
     return drawn
 
+
 def sudden_death_loss(round: int) -> int:
+    """HP lost at the start of a side's turn, growing from SUDDEN_DEATH_ROUND on."""
     if round < SUDDEN_DEATH_ROUND:
         return 0
     return SUDDEN_DEATH_STEP * (round - SUDDEN_DEATH_ROUND + 1)

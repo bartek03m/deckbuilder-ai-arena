@@ -1,10 +1,10 @@
 from salon.automata.interface import Action, PlayCard
-from salon.engine.events import (CardPlayed, CardsDiscarded, EnergyChanged, Event, 
-                                 TabActivated, Damage, BattleEnded , ShieldChanged, CardsDrawn, TurnStarted)
+from salon.engine.events import (CardPlayed, CardsDiscarded, EnergyChanged, Event,
+                                 TabActivated, Damage, BattleEnded, ShieldChanged, CardsDrawn, TurnStarted)
 from salon.engine.rules import legal_actions, matching_tabs
-from salon.engine.state import BattleState, RowCard, BattleResult
+from salon.engine.state import BattleState, RowCard, BattleResult, DamageSource
 from salon.cards import Color
-from salon.engine.battle import TURN_DRAW, TURN_ENERGY, draw_cards
+from salon.engine.battle import TURN_DRAW, TURN_ENERGY, draw_cards, sudden_death_loss
 
 
 def apply(state: BattleState, action: Action) -> tuple[BattleState, list[Event]]:
@@ -101,11 +101,24 @@ def _end_turn(state: BattleState, events: list[Event]) -> None:
 
 
 def _start_turn(state: BattleState, events: list[Event]) -> None:
-    """Start the active side's turn: reset its shield and give it energy."""
+    """Start the active side's turn: TurnStarted, shield reset, sudden death loss, then energy."""
     events.append(TurnStarted(player=state.player_turn, round=state.round))
     new_side = state.active_side
+
     if new_side.shield > 0:
         new_side.shield = 0
         events.append(ShieldChanged(player=state.player_turn, value=0))
+
+    loss = sudden_death_loss(state.round)
+    if loss > 0:
+        new_side.hp = max(0, new_side.hp - loss)
+        events.append(Damage(to_player=state.player_turn, amount=loss, absorbed=0, hp=new_side.hp,
+                             shield=new_side.shield, source=DamageSource.SUDDEN_DEATH))
+
+    if new_side.hp == 0:
+        state.result = BattleResult.LOST if state.player_turn else BattleResult.WON
+        events.append(BattleEnded(state.result))
+        return
+
     new_side.energy = TURN_ENERGY
     events.append(EnergyChanged(player=state.player_turn, value=TURN_ENERGY))
