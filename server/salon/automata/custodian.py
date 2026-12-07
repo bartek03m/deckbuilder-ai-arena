@@ -82,6 +82,7 @@ class Custodian:
     name = "Custodian"
 
     def __init__(self, seed: int = 0):
+        """Create the automaton with its own random generator for tie breaks."""
         self.rng = random.Random(seed)
 
     def choose_action(self, obs: Observation, legal: list[Action]) -> Action:
