@@ -29,7 +29,7 @@ anchor_right = 1.0
 grow_horizontal = 2
 
 [node name="EnemyStats" type="PanelContainer" parent="TopBar" unique_id=2143244938]
-custom_minimum_size = Vector2(220, 0)
+custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
 
 [node name="EnemyStatsVBox" type="VBoxContainer" parent="TopBar/EnemyStats" unique_id=890654414]
@@ -154,7 +154,7 @@ grow_horizontal = 2
 grow_vertical = 0
 
 [node name="PlayerStats" type="PanelContainer" parent="BottomBar" unique_id=1149779653]
-custom_minimum_size = Vector2(220, 0)
+custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
 
 [node name="StatsVBox" type="VBoxContainer" parent="BottomBar/PlayerStats" unique_id=1533458028]
@@ -187,7 +187,7 @@ theme_override_constants/separation = 20
 alignment = 1
 
 [node name="TurnPreview" type="PanelContainer" parent="BottomBar" unique_id=494859583]
-custom_minimum_size = Vector2(220, 0)
+custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
 
 [node name="PreviewVBox" type="VBoxContainer" parent="BottomBar/TurnPreview" unique_id=2121402116]

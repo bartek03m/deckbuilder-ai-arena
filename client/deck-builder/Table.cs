@@ -20,21 +20,28 @@ public partial class Table : Control
 	[Export] public string ServerAddress { get; set; } = "http://127.0.0.1:50051";
 
 	// Pause after each event so the player can follow what happens
-	[Export] public float EventDelay { get; set;} = 0.3f;
+	[Export] public float EventDelay { get; set;} = 0.1f;
 	[Export] public float EndScreenDelay { get; set; } = 0.6f;
 
-	//Emitted when the BattleEnded event is played
+	// Emitted when the BattleEnded event is played
 	[Signal] public delegate void BattleFinishedEventHandler(int result);
 
+	// Animation duration
+	[Export] public float AnimDuration { get; set; } = 0.3f;
+
 	// PLAYER AND ENEMY STATS
+	private Control _playerStatsPanel;
 	private Label _playerHpLabel;
 	private Label _playerShieldLabel;
 	private Label _playerEnergyLabel;
+	private int _playerMaxHp = 50;
 
+	private Control _enemyStatsPanel;
 	private Label _enemyNameLabel;
 	private Label _enemyHpLabel;
 	private Label _enemyShieldLabel;
 	private Label _enemyEnergyLabel;
+	private int _enemyMaxHp = 30;
 	private Label _roundLabel;
 
 	// DECK AND DISCARD PILE AND ATTACK BUTTON
@@ -54,6 +61,7 @@ public partial class Table : Control
 	private bool _battleOver;
 	private bool _endScreenShown;
 	private BattleEndScreen _battleEndScreen;
+	private readonly HashSet<int> _connectedCardUids = new();
 
 	public bool IsBusy => _events?.IsBusy ?? false;
 	public bool IsBattleOver => _battleOver;
@@ -71,10 +79,12 @@ public partial class Table : Control
 		CardScene ??= GD.Load<PackedScene>("res://card.tscn");
 		BattleEndScreenScene ??= GD.Load<PackedScene>("res://battle_end_screen.tscn");
 
+		_playerStatsPanel    = GetNode<Control>("BottomBar/PlayerStats");
 		_playerHpLabel       = GetNode<Label>("BottomBar/PlayerStats/StatsVBox/HpLabel");
 		_playerShieldLabel   = GetNode<Label>("BottomBar/PlayerStats/StatsVBox/ShieldLabel");
 		_playerEnergyLabel   = GetNode<Label>("BottomBar/PlayerStats/StatsVBox/EnergyLabel");
 
+		_enemyStatsPanel     = GetNode<Control>("TopBar/EnemyStats");
 		_enemyNameLabel      = GetNode<Label>("TopBar/EnemyStats/EnemyStatsVBox/EnemyNameLabel");
 		_enemyHpLabel        = GetNode<Label>("TopBar/EnemyStats/EnemyStatsVBox/EnemyHpLabel");
 		_enemyShieldLabel    = GetNode<Label>("TopBar/EnemyStats/EnemyStatsVBox/EnemyShieldLabel");
@@ -220,13 +230,21 @@ public partial class Table : Control
 	{
 		GD.Print($"[event] {e}");
 
+		bool animated = false;
+
 		switch (e.KindCase)
 		{
 			case ProtoEvent.KindOneofCase.CardPlayed:
-				OnCardPlayed(e.CardPlayed);
+				await OnCardPlayedAsync(e.CardPlayed);
+				animated = true;
+				break;
+			case ProtoEvent.KindOneofCase.Damage:
+				await OnDamageAsync(e.Damage);
+				animated = true;
 				break;
 			case ProtoEvent.KindOneofCase.ShieldChanged:
-				SetShieldLabel(e.ShieldChanged.Player, e.ShieldChanged.Value);
+				await OnShieldChangedAsync(e.ShieldChanged);
+				animated = true;
 				break;
 			case ProtoEvent.KindOneofCase.EnergyChanged:
 				SetEnergyLabel(e.EnergyChanged.Player, e.EnergyChanged.Value);
@@ -238,12 +256,16 @@ public partial class Table : Control
 				_battleOver = true;
 				EmitSignal(SignalName.BattleFinished, (int)e.BattleEnded.Result);
 				break;
+			case ProtoEvent.KindOneofCase.TabActivated:
+				await OnTabActivatedAsync(e.TabActivated);
+				animated = true;
+				break;
 		}
 
-		if (EventDelay > 0)
+		if (EventDelay > 0 && (!animated || AnimDuration <= 0))
 			await ToSignal(GetTree().CreateTimer(EventDelay), SceneTreeTimer.SignalName.Timeout);
 	}
-	private void OnCardPlayed(CardPlayed played)
+	private async Task OnCardPlayedAsync(CardPlayed played)
 	{
 		if (played.Card == null) return;
 
@@ -256,32 +278,82 @@ public partial class Table : Control
 		else if (_enemyHandContainer.GetChildCount() > 0)
 		{
 			var match = FindCardBack(_enemyHandContainer, played.Card.Colors);
-    		RemoveCardNode(_enemyHandContainer, match ?? _enemyHandContainer.GetChild(0));
+			RemoveCardNode(_enemyHandContainer, match ?? _enemyHandContainer.GetChild(0));
 		}
 
-		AddRowCard(played.Card);
+		var card = AddRowCard(played.Card);
+
+		if (AnimDuration > 0)
+		{
+			card.PivotOffset = card.CustomMinimumSize / 2;
+			card.Scale = Vector2.One;
+			card.Modulate = new Godot.Color(1, 1, 1, 0.7f);
+
+			var tween = CreateTween();
+			tween.SetParallel(true);
+			tween.TweenProperty(card, "modulate:a", 1.0f, AnimDuration * 0.4f);
+			tween.TweenProperty(card, "scale", new Vector2(1.2f, 1.2f), AnimDuration * 0.35f)
+				.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+
+			tween.Chain();
+			tween.TweenProperty(card, "scale", Vector2.One, AnimDuration * 0.65f)
+				.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+
+			await ToSignal(tween, Tween.SignalName.Finished);
+		}
 	}
 
-	
-
 	//Cards in the row only show what was played, ignore the mouse (later changed when undo comes probably...)
-	private void AddRowCard(ProtoCard data)
+	private Card AddRowCard(ProtoCard data)
 	{
 		var cardInstance = CardScene.Instantiate<Card>();
 		_rowContainer.AddChild(cardInstance);
 		cardInstance.SetCardData(data);
 		cardInstance.SizeFlagsVertical = SizeFlags.ShrinkCenter;
 		cardInstance.MouseFilter = MouseFilterEnum.Ignore;
+
+		return cardInstance;
 	}
 
 	private void RemoveFromRow(IEnumerable<int> cardUids)
 	{
 		foreach (var uid in cardUids)
 		{
+			_connectedCardUids.Remove(uid);
 			var card = FindCard(_rowContainer, uid);
 			if (card != null)
 				RemoveCardNode(_rowContainer, card);
 		}
+	}
+
+	private async Task OnDamageAsync(Damage damage)
+	{
+		var panel = damage.ToPlayer ? _playerStatsPanel : _enemyStatsPanel;
+		var hpLabel = damage.ToPlayer ? _playerHpLabel : _enemyHpLabel;
+		int maxHp = damage.ToPlayer ? _playerMaxHp : _enemyMaxHp;
+		hpLabel.Text = $"HP: {damage.Hp} / {maxHp}";
+		SetShieldLabel(damage.ToPlayer, damage.Shield);
+		await FlashStatAsync(panel, hpLabel, new Godot.Color(2.5f, 0.7f, 0.7f, 1f), new Godot.Color("ff4444"));
+	}
+
+	private async Task OnShieldChangedAsync(ShieldChanged changed)
+	{
+		SetShieldLabel(changed.Player, changed.Value);
+		var panel = changed.Player ? _playerStatsPanel : _enemyStatsPanel;
+		var shieldLabel = changed.Player ? _playerShieldLabel : _enemyShieldLabel;
+		await FlashStatAsync(panel, shieldLabel, new Godot.Color(0.7f, 1.4f, 2.5f, 1f), new Godot.Color("66b3ff"));
+	}
+
+	private async Task FlashStatAsync(Control panel, Label label, Godot.Color panelFlash, Godot.Color labelFlash)
+	{
+		if (AnimDuration <= 0) return;
+
+		panel.Modulate = panelFlash;
+		label.Modulate = labelFlash;
+		var tween = CreateTween().SetParallel(true);
+		tween.TweenProperty(panel, "modulate", Godot.Colors.White, AnimDuration);
+		tween.TweenProperty(label, "modulate", Godot.Colors.White, AnimDuration);
+		await ToSignal(tween, Tween.SignalName.Finished);
 	}
 
 	private void SetShieldLabel(bool player, int value)
@@ -315,6 +387,7 @@ public partial class Table : Control
 		_playerHpLabel.Text     = $"HP: {state.Player.Hp} / {state.Player.MaxHp}";
 		_playerShieldLabel.Text = $"Shield: {state.Player.Shield}";
 		_playerEnergyLabel.Text = $"Energy: {state.Player.Energy}";
+		_playerMaxHp = state.Player.MaxHp;
 
 		// DECK AND DISCARD PILE
 		_deckPileButton.Text    = $"Deck\n({state.Player.DeckCount})";
@@ -328,6 +401,7 @@ public partial class Table : Control
 		_enemyShieldLabel.Text  = $"Shield: {state.Enemy.Shield}";
 		_enemyNameLabel.Text    = "Bot";
 		_enemyEnergyLabel.Text = $"Energy: {state.Enemy.Energy}";
+		_enemyMaxHp  = state.Enemy.MaxHp;
 	}
 
 	private void UpdateCards(BattleState state) { 
@@ -354,6 +428,9 @@ public partial class Table : Control
 		}
 
 		// CARDS ON TABLE
+		if (state.Row.Count == 0)
+			_connectedCardUids.Clear();
+
 		foreach (var c in state.Row)
 		{
 			AddRowCard(c);
@@ -365,5 +442,38 @@ public partial class Table : Control
 		{
 			RemoveCardNode(container, card);
 		}
+	}
+
+	private async Task OnTabActivatedAsync(TabActivated activated)
+	{
+		if (activated.Tab == null) return;
+
+		var card = FindCard(_rowContainer, activated.CardUid);
+		if (card == null) return;
+
+		int leftIndex = card.GetIndex();
+		int rightIndex = leftIndex + 1;
+		var nextCard = rightIndex < _rowContainer.GetChildCount()
+			? _rowContainer.GetChild(rightIndex) as Card
+			: null;
+
+		if (nextCard != null)
+			_connectedCardUids.Add(nextCard.CardUid);
+
+		if (AnimDuration <= 0) return;
+
+		int chainStart = leftIndex;
+		while (chainStart > 0 && _rowContainer.GetChild(chainStart) is Card curr && _connectedCardUids.Contains(curr.CardUid))
+			chainStart--;
+
+		int chainEnd = nextCard != null ? rightIndex : leftIndex;
+		var tasks = new List<Task> { card.FlashTabAsync(activated.Tab.Color, AnimDuration) };
+		for (int i = chainStart; i <= chainEnd; i++)
+		{
+			if (_rowContainer.GetChild(i) is Card chainCard)
+				tasks.Add(chainCard.FlashConnectionAsync(activated.Tab.Color, AnimDuration));
+		}
+
+		await Task.WhenAll(tasks);
 	}
 }

@@ -4,6 +4,7 @@ using System.Linq;
 using ProtoCard  = Salon.Proto.Card;
 using ProtoColor = Salon.Proto.Color;
 using ProtoTab   = Salon.Proto.Tab;
+using System.Threading.Tasks;
 
 public partial class Card : ColorRect
 {
@@ -24,6 +25,7 @@ public partial class Card : ColorRect
 	private int _cardUid;
 	private bool _isCardBack; // true = enemy card back (shows only colors)
 	private List<ProtoColor> _currentColors = new();
+	private readonly Dictionary<ProtoColor, Control> _tabNodes = new();
 
 	// DRAG STATE
 	private const float ClickDragThreshold = 5f;
@@ -287,6 +289,7 @@ public partial class Card : ColorRect
 			valueLabel.SetAnchorsPreset(LayoutPreset.FullRect);
 
 			tabNode.AddChild(valueLabel);
+			_tabNodes[tab.Color] = tabNode;
 			_tabsContainer.AddChild(tabNode);
 		}
 	}
@@ -298,8 +301,36 @@ public partial class Card : ColorRect
 	/// </summary>
 	private void ClearTabs()
 	{
+		_tabNodes.Clear();
 		// GetChildren() returns a list of all children of TabsContainer
 		foreach (Node child in _tabsContainer.GetChildren())
 			child.QueueFree();
+	}
+
+	public async Task FlashTabAsync(ProtoColor color, float duration)
+	{
+		if (duration <= 0 || !_tabNodes.TryGetValue(color, out var tabNode)) return;
+		tabNode.Modulate = new Godot.Color(2.0f, 1.7f, 0.4f, 1f);
+		var tween = CreateTween();
+		tween.TweenProperty(tabNode, "modulate", Colors.White, duration);
+		await ToSignal(tween, Tween.SignalName.Finished);
+	}
+
+	public async Task FlashConnectionAsync(ProtoColor tabColor, float duration)
+	{
+		if (duration <= 0) return;
+
+		var baseCol = TabColors.GetValueOrDefault(tabColor, Colors.White);
+		var glow = baseCol.Lerp(Colors.White, 0.35f) * 1.6f;
+		glow.A = 1.0f;
+
+		PivotOffset = Size / 2;
+		Modulate = glow;
+		Scale = new Vector2(1.06f, 1.06f);
+
+		var tween = CreateTween().SetParallel(true);
+		tween.TweenProperty(this, "modulate", Colors.White, duration);
+		tween.TweenProperty(this, "scale", Vector2.One, duration);
+		await ToSignal(tween, Tween.SignalName.Finished);
 	}
 }
