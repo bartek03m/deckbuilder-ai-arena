@@ -135,7 +135,7 @@ Każde podejście gracz rozpoczyna z tą samą talią: 4 Ciosy (Strike), 4 Bloki
 
 ## 8. Przebieg tury
 
-1. **Początek tury** - energia wraca do 3, Tarcza (Shield) aktywnej strony spada do 0.
+1. **Początek tury** - Tarcza (Shield) aktywnej strony spada do 0, od 10. rundy strona traci HP (patrz sekcja 9), energia wraca do 3.
 2. **Wystawianie** - karty z ręki kładzie się kolejno na prawym końcu rzędu (row), płacąc ich koszt w energii. Na tym etapie karty jeszcze nie działają.
 3. **Atak** - cały rząd rozlicza się jednocześnie, w kolejności:
    1. Joker - losowanie odwrócenia (Joker backfire),
@@ -147,6 +147,9 @@ Każde podejście gracz rozpoczyna z tą samą talią: 4 Ciosy (Strike), 4 Bloki
 ## 9. Zasada przeciw patom
 
 Od 10. rundy obie strony na początku swojej tury tracą HP: 2 w 10. rundzie, a w każdej kolejnej o 2 więcej (2, 4, 6…).
+
+- Strata idzie **prosto w HP** - Tarcza (Shield) przed nią nie chroni, także Tarcza z odwrócenia Jokera (Joker backfire), która nie znika na początku tury.
+- Strata przychodzi po zniknięciu zwykłej Tarczy, a przed powrotem energii. Gdy HP spadnie do 0, walka kończy się od razu i strona nie rozgrywa już tury.
 
 ## 10. Przykładowa tura
 

@@ -112,6 +112,8 @@ def event_to_proto(event: ev.Event) -> pb.Event:
             player=event.player, card_uids=list(event.card_uids)))
     if isinstance(event, ev.BattleEnded):
         return pb.Event(battle_ended=pb.BattleEnded(result=_RESULT_TO_PB[event.result]))
+    if isinstance(event, ev.TurnStarted):
+        return pb.Event(turn_started=pb.TurnStarted(player=event.player, round=event.round))
     raise TypeError(f"unknown event: {event!r}")
 
 

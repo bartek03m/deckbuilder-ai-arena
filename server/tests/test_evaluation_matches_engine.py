@@ -9,6 +9,7 @@ from salon.automata.interface import EndTurn
 from salon.engine.battle import MAX_HAND, TURN_DRAW, create_battle
 from salon.engine.events import CardsDrawn, Damage, ShieldChanged
 from salon.engine.observation import observe
+from salon.engine.state import DamageSource
 
 
 @given(st.integers(min_value=0, max_value=2**32 - 1), battle_decks())
@@ -22,7 +23,8 @@ def test_row_effects_match_the_engine_on_attack(seed: int, battle: Decks):
         obs = observe(before, side)
         damage, shield, draw = row_effects(obs)
 
-        dealt = [e.amount for e in events if isinstance(e, Damage)]
+        dealt = [e.amount for e in events
+                 if isinstance(e, Damage) and e.source == DamageSource.ATTACK]
         assert dealt == ([damage] if damage > 0 else [])
         if damage >= obs.opponent.shield + obs.opponent.hp:
             continue  # the battle ended before shield and draw

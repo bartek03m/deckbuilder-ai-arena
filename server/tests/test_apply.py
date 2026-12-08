@@ -6,7 +6,7 @@ from salon.automata.interface import EndTurn, PlayCard
 from salon.cards import CardDef, CardInstance, Color, Tab
 from salon.engine.apply import apply
 from salon.engine.battle import create_battle
-from salon.engine.events import CardPlayed, CardsDiscarded, EnergyChanged, TabActivated
+from salon.engine.events import CardPlayed, CardsDiscarded, EnergyChanged, TabActivated, TurnStarted
 from salon.engine.rules import legal_actions
 from salon.engine.state import BattleResult, GameCard, RowCard, DamageSource
 
@@ -369,3 +369,27 @@ def test_lethal_damage_reports_zero_hp():
     s, events = play_and_end(s, (strike, False))
     assert events[-2:] == [Damage(to_player=False, amount=5, absorbed=0, hp=0, shield=0),
                            BattleEnded(BattleResult.WON)]
+
+def test_sudden_death_hits_at_turn_start_before_energy():
+    """From round 10 the side starting its turn loses HP after the shield reset and before energy."""
+    s = battle(hand=[])
+    s.round = 10
+    s.enemy.shield = 4
+    s, events = apply(s, EndTurn())         # the enemy's turn starts in round 10
+    start = events.index(TurnStarted(player=False, round=10))
+    assert [type(e) for e in events[start:]] == [TurnStarted, ShieldChanged, Damage, EnergyChanged]
+    damage = events[start + 2]
+    assert damage.source == DamageSource.SUDDEN_DEATH
+    assert damage.amount == 2 and damage.absorbed == 0
+    assert s.enemy.hp == 30 - 2
+
+
+def test_side_can_lose_at_the_start_of_its_own_turn():
+    """Sudden death that takes the last HP ends the battle before the side gets energy."""
+    s = battle(hand=[])
+    s.round = 10
+    s.enemy.hp = 2
+    s, events = apply(s, EndTurn())
+    assert events[-1] == BattleEnded(BattleResult.WON)
+    assert not any(isinstance(e, EnergyChanged) and e.player is False for e in events)
+    assert s.result == BattleResult.WON
