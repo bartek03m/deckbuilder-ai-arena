@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass, field
-from salon.cards import CardInstance, Tab
 from enum import Enum
+
+from salon.cards import CardInstance, Tab
 
 
 class BattleResult(str, Enum):

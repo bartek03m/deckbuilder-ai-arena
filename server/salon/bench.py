@@ -12,7 +12,7 @@ import argparse
 import time
 from dataclasses import dataclass
 
-from salon.arena import ARENA_HP, DECK_ID, MAX_ROUNDS, _positive_int, run_arena
+from salon.arena import ARENA_HP, DECK_ID, MAX_ROUNDS, positive_int, run_arena
 from salon.automata.interface import Action
 from salon.automata.registry import create_automaton
 from salon.cards import load_deck
@@ -127,13 +127,13 @@ def build_parser() -> argparse.ArgumentParser:
         description="Measure state copies, apply calls and Cog-Cog battles per second.",
     )
     parser.add_argument(
-        "--copies", type=_positive_int, default=DEFAULT_COPIES, help="number of state copies"
+        "--copies", type=positive_int, default=DEFAULT_COPIES, help="number of state copies"
     )
     parser.add_argument(
-        "--applies", type=_positive_int, default=DEFAULT_APPLIES, help="number of apply calls"
+        "--applies", type=positive_int, default=DEFAULT_APPLIES, help="number of apply calls"
     )
     parser.add_argument(
-        "--battles", type=_positive_int, default=DEFAULT_BATTLES, help="number of battles"
+        "--battles", type=positive_int, default=DEFAULT_BATTLES, help="number of battles"
     )
     parser.add_argument(
         "--seed", type=int, default=0, help="seed of the recorded battle and of the battles"

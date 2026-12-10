@@ -128,8 +128,10 @@ def format_report(report: ArenaReport, name_a: str, name_b: str, seed: int) -> s
     """Return the arena report as text for the terminal."""
     lines = [
         f"{name_a} vs {name_b}, {report.games} battles, seed {seed}",
-        f"A ({name_a}) wins: {report.a_wins}   B ({name_b}) wins: {report.b_wins}"
-        f"   draws: {report.draws}",
+        (
+            f"A ({name_a}) wins: {report.a_wins}   B ({name_b}) wins: {report.b_wins}"
+            f"   draws: {report.draws}"
+        ),
         f"A wins as player: {report.a_wins_as_player}   A wins as enemy: {report.a_wins_as_enemy}",
         f"Average rounds: {report.average_rounds:.1f}",
         f"Stalemates: {report.stalemate_percent:.1f}%",
@@ -137,7 +139,7 @@ def format_report(report: ArenaReport, name_a: str, name_b: str, seed: int) -> s
     return "\n".join(lines)
 
 
-def _positive_int(text: str) -> int:
+def positive_int(text: str) -> int:
     """Parse a command line value as an integer greater than zero."""
     try:
         number = int(text)
@@ -157,7 +159,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--a", default="cog", help=f"automaton A ({names})")
     parser.add_argument("--b", default="cog", help=f"automaton B ({names})")
-    parser.add_argument("--games", type=_positive_int, default=1000, help="number of battles")
+    parser.add_argument("--games", type=positive_int, default=1000, help="number of battles")
     parser.add_argument("--seed", type=int, default=0, help="seed for the whole series")
     return parser
 
