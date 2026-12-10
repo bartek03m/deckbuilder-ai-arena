@@ -11,7 +11,7 @@ import random
 from dataclasses import dataclass
 
 from salon.automata.registry import AUTOMATA, UnknownAutomatonError, create_automaton
-from salon.cards import load_deck
+from salon.cards import CardInstance, load_deck
 from salon.engine.battle import create_battle
 from salon.engine.state import BattleResult
 from salon.engine.turn import automaton_turn
@@ -26,6 +26,7 @@ MAX_SEED = 2**31 - 1
 @dataclass(frozen=True)
 class ArenaReport:
     """Summary of a series of battles between automata A and B."""
+
     games: int
     a_wins: int
     b_wins: int
@@ -51,16 +52,19 @@ def play_battle(
     a_is_player: bool,
     battle_seed: int,
     seed_a: int,
-    seed_b: int
+    seed_b: int,
+    deck: list[CardInstance]
 ) -> tuple[BattleResult, int]:
-    """Play one battle and return the result for the player side and the number of rounds."""
+    """Play one battle and return the result for the player side and the number of rounds.
+
+    Both sides use `deck`, which the caller loads once for a whole series.
+    """
     bot_a = create_automaton(name_a, seed_a)
     bot_b = create_automaton(name_b, seed_b)
     if a_is_player:
         player_bot, enemy_bot = bot_a, bot_b
     else:
         player_bot, enemy_bot = bot_b, bot_a
-    deck = load_deck(DECK_ID)
     state = create_battle(battle_seed, deck, deck, player_hp=ARENA_HP, enemy_hp=ARENA_HP)
     while state.result == BattleResult.ONGOING and state.round <= MAX_ROUNDS:
         for_player = state.player_turn
@@ -86,6 +90,7 @@ def run_arena(name_a: str, name_b: str, games: int, seed: int) -> ArenaReport:
     """
     if games <= 0:
         raise ValueError(f"games must be greater than 0, got {games}")
+    deck = load_deck(DECK_ID)
     rng = random.Random(seed)
     a_wins = 0
     b_wins = 0
@@ -100,7 +105,9 @@ def run_arena(name_a: str, name_b: str, games: int, seed: int) -> ArenaReport:
             battle_seed = rng.randint(0, MAX_SEED)
         seed_a = rng.randint(0, MAX_SEED)
         seed_b = rng.randint(0, MAX_SEED)
-        result, rounds = play_battle(name_a, name_b, a_is_player, battle_seed, seed_a, seed_b)
+        result, rounds = play_battle(
+            name_a, name_b, a_is_player, battle_seed, seed_a, seed_b, deck
+        )
         total_rounds += rounds
         if result == BattleResult.ONGOING:
             draws += 1
@@ -112,14 +119,17 @@ def run_arena(name_a: str, name_b: str, games: int, seed: int) -> ArenaReport:
                 a_wins_as_enemy += 1
         else:
             b_wins += 1
-    return ArenaReport(games, a_wins, b_wins, draws, a_wins_as_player, a_wins_as_enemy, total_rounds)
+    return ArenaReport(
+        games, a_wins, b_wins, draws, a_wins_as_player, a_wins_as_enemy, total_rounds
+    )
 
 
 def format_report(report: ArenaReport, name_a: str, name_b: str, seed: int) -> str:
     """Return the arena report as text for the terminal."""
     lines = [
         f"{name_a} vs {name_b}, {report.games} battles, seed {seed}",
-        f"A ({name_a}) wins: {report.a_wins}   B ({name_b}) wins: {report.b_wins}   draws: {report.draws}",
+        f"A ({name_a}) wins: {report.a_wins}   B ({name_b}) wins: {report.b_wins}"
+        f"   draws: {report.draws}",
         f"A wins as player: {report.a_wins_as_player}   A wins as enemy: {report.a_wins_as_enemy}",
         f"Average rounds: {report.average_rounds:.1f}",
         f"Stalemates: {report.stalemate_percent:.1f}%",
