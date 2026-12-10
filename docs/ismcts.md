@@ -63,7 +63,7 @@ UCT = W/N + c · √(ln dost. / N)
 
 ### Czego ISMCTS potrzebuje od silnika (F09, S2-01)
 - `legal_actions(state)` i `apply(state, action)` jako czyste funkcje,
-- szybkie kopiowanie stanu, bo od tego zależy liczba iteracji w 1–2 s (pomiar w S3-07),
+- szybkie kopiowanie stanu, bo od tego zależy liczba iteracji w 1–2 s. Pomiar z S3-07 (`python -m salon.bench`): ok. 130 tys. kopii stanu i 75 tys. wywołań `apply` na sekundę, a z `copy.deepcopy` było ok. 4 tys. jednych i drugich (liczby zależą od komputera),
 - funkcji budującej stan gry z `Observation` i wylosowanych kart (propozycja nazwy: `state_from_observation`).
 
 ### Co daje `Observation` (S2-07, DAA-89)
