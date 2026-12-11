@@ -16,6 +16,7 @@ import random
 import sys
 from collections.abc import Callable, Iterable
 
+from salon.arena import positive_int
 from salon.automata.interface import Action, EndTurn, PlayCard
 from salon.automata.registry import AUTOMATA, UnknownAutomatonError, create_automaton
 from salon.cards import CardDef, Color, Tab, load_deck
@@ -381,17 +382,6 @@ def watch(
     return state.result
 
 
-def _positive_int(text: str) -> int:
-    """Parse a command line value as an integer greater than zero."""
-    try:
-        number = int(text)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"invalid integer: '{text}'") from None
-    if number <= 0:
-        raise argparse.ArgumentTypeError(f"must be greater than 0, got {number}")
-    return number
-
-
 def build_parser() -> argparse.ArgumentParser:
     """Create the command line parser."""
     parser = argparse.ArgumentParser(
@@ -405,13 +395,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-color", action="store_true", help="plain text without terminal colors")
     parser.add_argument(
         "--player-hp",
-        type=_positive_int,
+        type=positive_int,
         default=None,
         help=f"player starting HP (default {PLAYER_HP}, or {WATCH_HP} with --watch)",
     )
     parser.add_argument(
         "--enemy-hp",
-        type=_positive_int,
+        type=positive_int,
         default=None,
         help=f"enemy starting HP (default {ENEMY_HP}, or {WATCH_HP} with --watch)",
     )
