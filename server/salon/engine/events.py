@@ -34,6 +34,7 @@ class ShieldChanged:
 class CardsDrawn:
     player: bool
     count: int
+    cards: tuple[GameCard, ...]
 
 @dataclass(frozen=True)
 class EnergyChanged:

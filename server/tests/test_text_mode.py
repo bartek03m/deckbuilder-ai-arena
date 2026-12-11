@@ -392,8 +392,8 @@ def test_connect_with_tab_color_names_the_chosen_tab(card_cost: int) -> None:
 @pytest.mark.parametrize(
     ("event", "expected"),
     [
-        (CardsDrawn(True, 1), "Player drew 1 card"),
-        (CardsDrawn(True, 3), "Player drew 3 cards"),
+        (CardsDrawn(True, 1, ()), "Player drew 1 card"),
+        (CardsDrawn(True, 3, ()), "Player drew 3 cards"),
         (CardsDiscarded(False, (7,)), "Enemy discarded 1 card"),
         (CardsDiscarded(False, (7, 8)), "Enemy discarded 2 cards"),
     ],
@@ -439,7 +439,7 @@ def sample_events() -> list[Event]:
         TabActivated(card.uid, Tab(Color.RED, 2)),
         Damage(False, 5, 2, 25, 0),
         ShieldChanged(True, 3),
-        CardsDrawn(False, 2),
+        CardsDrawn(False, 2, ()),
         EnergyChanged(True, 4),
         CardsDiscarded(True, (1, 2, 3)),
         TurnStarted(False, 10),

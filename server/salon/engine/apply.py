@@ -1,10 +1,9 @@
 from salon.automata.interface import Action, PlayCard
 from salon.engine.events import (CardPlayed, CardsDiscarded, EnergyChanged, Event,
                                  TabActivated, Damage, BattleEnded, ShieldChanged, CardsDrawn, TurnStarted)
-from salon.engine.rules import legal_actions, matching_tabs
+from salon.engine.rules import legal_actions, play_preview, attack_totals
 from salon.engine.state import BattleState, RowCard, BattleResult, DamageSource
-from salon.cards import Color
-from salon.engine.battle import TURN_DRAW, TURN_ENERGY, draw_cards, sudden_death_loss
+from salon.engine.battle import TURN_ENERGY, draw_cards, sudden_death_loss
 
 
 def apply(state: BattleState, action: Action) -> tuple[BattleState, list[Event]]:
@@ -26,16 +25,7 @@ def _play_card(state: BattleState, action: PlayCard, events: list[Event]) -> Non
     side = state.active_side
     card = next(c for c in side.hand if c.uid == action.card_uid) # next stops at the first fitting element
     previous = state.row[-1] if state.row else None
-    cost = card.instance.card.cost
-    tab = None
-
-    if action.connect:
-        tabs = matching_tabs(previous=previous, card=card)
-        if action.tab_color is None:
-            tab = tabs[0]
-        else:
-            tab = next(t for t in tabs if t.color == action.tab_color)
-        cost = max(0, cost-1)
+    cost, tab = play_preview(state, action)
 
     side.hand.remove(card)
     side.energy -= cost
@@ -51,23 +41,7 @@ def _end_turn(state: BattleState, events: list[Event]) -> None:
     side = state.active_side
     enemy = state.inactive_side
 
-    damage = shield = 0
-    draw = TURN_DRAW
-
-    for row_card in state.row:
-        effects = row_card.card.instance.card
-        shield += effects.shield
-        damage += effects.damage
-        draw += effects.draw
-
-        tab = row_card.tab
-        if tab is not None:
-            if tab.color == Color.RED:
-                damage += tab.value
-            if tab.color == Color.GREEN:
-                shield += tab.value
-            if tab.color == Color.BLUE:
-                draw += tab.value
+    damage, shield, draw = attack_totals(state.row)
 
     if damage > 0:
         absorbed = min(enemy.shield, damage)
@@ -85,7 +59,7 @@ def _end_turn(state: BattleState, events: list[Event]) -> None:
 
     drawn = draw_cards(state, side, draw)
     if drawn:
-        events.append(CardsDrawn(player=player, count=len(drawn)))
+        events.append(CardsDrawn(player=player, count=len(drawn), cards=tuple(drawn)))
 
     discarded = tuple(entry.card.uid for entry in state.row)
     side.discard.extend(entry.card for entry in state.row)

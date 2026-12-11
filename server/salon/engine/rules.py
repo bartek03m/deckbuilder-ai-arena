@@ -1,6 +1,7 @@
 from salon.automata.interface import Action, EndTurn, PlayCard
 from salon.engine.state import BattleResult, BattleState, RowCard, GameCard
-from salon.cards import Tab
+from salon.cards import Tab, Color
+from salon.engine.battle import TURN_DRAW
 
 def matching_tabs(previous: RowCard, card: GameCard) -> list[Tab]:
     colors = card.instance.card.colors                          # card can have multiple colors
@@ -28,3 +29,42 @@ def legal_actions(state: BattleState) ->list[Action]:
                     actions.append(PlayCard(card_uid=card.uid, connect = True, tab_color=tab.color))
     actions.append(EndTurn())
     return actions
+
+def play_preview(state: BattleState, action: PlayCard) ->tuple[int, Tab | None]: # int -> cost
+    card = next((c for c in state.active_side.hand if c.uid==action.card_uid), None)
+    
+    if card is None:
+        raise ValueError(f"card {action.card_uid} is not in hand")
+
+    cost = card.instance.card.cost
+    
+    if not action.connect:
+        return cost, None
+    else:
+        previous_card = state.row[-1]
+        tabs = matching_tabs(previous_card, card)
+        if action.tab_color is None: # there is only one tab that can be connected
+            tab = tabs[0]
+        else:
+            tab = next(t for t in tabs if t.color == action.tab_color)
+        return max(0,cost - 1), tab
+
+def attack_totals(row: list[RowCard]) -> tuple[int, int, int]: #damage, shield, draw
+    damage = shield = 0
+    draw = TURN_DRAW
+
+    for row_card in row:
+        effects = row_card.card.instance.card
+        shield += effects.shield
+        damage += effects.damage
+        draw += effects.draw
+
+        tab = row_card.tab
+        if tab is not None:
+            if tab.color == Color.RED:
+                damage += tab.value
+            if tab.color == Color.GREEN:
+                shield += tab.value
+            if tab.color == Color.BLUE:
+                draw += tab.value
+    return damage, shield, draw
