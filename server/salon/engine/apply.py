@@ -24,12 +24,14 @@ def _play_card(state: BattleState, action: PlayCard, events: list[Event]) -> Non
     player = state.player_turn
     side = state.active_side
     card = next(c for c in side.hand if c.uid == action.card_uid) # next stops at the first fitting element
+    hand_index = side.hand.index(card)
     previous = state.row[-1] if state.row else None
     cost, tab = play_preview(state, action)
+    paid = cost
 
     side.hand.remove(card)
     side.energy -= cost
-    state.row.append(RowCard(card, connected=action.connect, tab=tab))
+    state.row.append(RowCard(card, connected=action.connect, tab=tab, paid=cost, hand_index=hand_index))
 
     events.append(CardPlayed(by_player=player, card=card))
     if tab is not None:

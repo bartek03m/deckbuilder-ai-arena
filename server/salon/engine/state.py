@@ -79,6 +79,8 @@ class RowCard:
     card: GameCard
     connected: bool = False  # by default card is not connected
     tab: Tab | None = None  # tab is Tab if there is connection or is None (by default is None)
+    paid: int
+    hand_index: int
 
 
 @dataclass

@@ -68,3 +68,8 @@ def attack_totals(row: list[RowCard]) -> tuple[int, int, int]: #damage, shield, 
             if tab.color == Color.BLUE:
                 draw += tab.value
     return damage, shield, draw
+
+def can_undo(state: BattleState) -> bool:
+    if state.result == BattleResult.ONGOING:
+        return bool(state.row)
+    return False
