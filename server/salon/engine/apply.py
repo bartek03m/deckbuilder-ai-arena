@@ -1,10 +1,9 @@
 from salon.automata.interface import Action, PlayCard
 from salon.engine.events import (CardPlayed, CardsDiscarded, EnergyChanged, Event,
                                  TabActivated, Damage, BattleEnded, ShieldChanged, CardsDrawn, TurnStarted)
-from salon.engine.rules import legal_actions, matching_tabs, play_preview, attack_totals
+from salon.engine.rules import legal_actions, play_preview, attack_totals
 from salon.engine.state import BattleState, RowCard, BattleResult, DamageSource
-from salon.cards import Color
-from salon.engine.battle import TURN_DRAW, TURN_ENERGY, draw_cards, sudden_death_loss
+from salon.engine.battle import TURN_ENERGY, draw_cards, sudden_death_loss
 
 
 def apply(state: BattleState, action: Action) -> tuple[BattleState, list[Event]]:

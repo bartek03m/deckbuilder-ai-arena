@@ -1,5 +1,5 @@
 from salon.automata.interface import Action, EndTurn, PlayCard
-from salon.engine.state import BattleResult, BattleState, RowCard, GameCard, SideState
+from salon.engine.state import BattleResult, BattleState, RowCard, GameCard
 from salon.cards import Tab, Color
 from salon.engine.battle import TURN_DRAW
 
