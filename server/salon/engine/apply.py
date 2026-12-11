@@ -60,7 +60,7 @@ def _end_turn(state: BattleState, events: list[Event]) -> None:
 
     drawn = draw_cards(state, side, draw)
     if drawn:
-        events.append(CardsDrawn(player=player, count=len(drawn)))
+        events.append(CardsDrawn(player=player, count=len(drawn), cards=tuple(drawn)))
 
     discarded = tuple(entry.card.uid for entry in state.row)
     side.discard.extend(entry.card for entry in state.row)

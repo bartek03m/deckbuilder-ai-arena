@@ -33,7 +33,7 @@ from salon.engine.events import (
     TabActivated,
     TurnStarted,
 )
-from salon.engine.rules import legal_actions
+from salon.engine.rules import legal_actions, play_preview
 from salon.engine.state import BattleResult, BattleState, DamageSource, GameCard, SideState
 from salon.engine.turn import automaton_turn
 
@@ -208,23 +208,13 @@ def _action_card_label(card: GameCard, color: bool) -> str:
     return f"{card.instance.card.name} (tabs: {tabs})"
 
 
-def _preview_play(action: PlayCard, state: BattleState) -> tuple[int, Tab | None]:
-    """Return the energy spent and the activated tab by applying the action to a copy."""
-    next_state, events = apply(state, action)
-    spent = state.active_side.energy - next_state.active_side.energy
-    for event in events:
-        if isinstance(event, TabActivated):
-            return spent, event.tab
-    return spent, None
-
-
 def format_action(action: Action, state: BattleState, color: bool = False) -> str:
     """Return a one-line description of an action in the given state."""
     if isinstance(action, EndTurn):
         attack = _paint("Attack!", ATTACK_STYLE, color)
         return f"{attack} (resolve the row and end the turn)"
     card = _find_card(state, action.card_uid)
-    spent, tab = _preview_play(action, state)
+    spent, tab = play_preview(state, action)
     text = f"Play {_action_card_label(card, color)} for {spent} energy"
     if tab is not None:
         return f"{text} (connect, activates tab {format_tab(tab, color)})"

@@ -124,7 +124,9 @@ def test_rules_example_order_changes_result(plays, damage, shield, drawn, energy
     s, events = apply(s, EndTurn())
     assert s.enemy.hp == 30 - damage
     assert s.player.shield == shield
-    assert CardsDrawn(player=True, count=drawn) in events
+    event = next(e for e in events if isinstance(e, CardsDrawn))
+    assert (event.player, event.count) == (True, drawn)
+    assert len(event.cards) == drawn
 
 
 TAB_COLORS = [Color.RED, Color.GREEN, Color.BLUE]

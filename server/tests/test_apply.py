@@ -244,12 +244,17 @@ def test_no_shield_event_when_shield_was_zero():
     s, events = apply(s, EndTurn())
     assert not any(isinstance(e, ShieldChanged) for e in events)
 
+def assert_drew(events, side, count):
+    """One CardsDrawn for the player: `count` cards, the same that landed at the end of the hand."""
+    drawn = next(e for e in events if isinstance(e, CardsDrawn))
+    assert (drawn.player, drawn.count) == (True, count)
+    assert drawn.cards == tuple(side.hand[-count:])
 
 def test_end_of_turn_draws_three_and_resets_energy():
     s = battle(hand=[], energy=1)
     s, events = apply(s, EndTurn())
     assert len(s.player.hand) == 3
-    assert CardsDrawn(player=True, count=3) in events
+    assert_drew(events, s.player, 3)
     assert s.enemy.energy == 3
     assert EnergyChanged(player=False, value=3) in events
 
@@ -261,7 +266,7 @@ def test_blue_tab_adds_cards_to_draw():
     s.player.deck += [card(300 + i, STRIKE) for i in range(5)]    # enough cards to draw 7
     s, events = play_and_end(s, (c1, False), (ponder, True))
     # 3 base + 2 from Ponder + 2 from the blue tab = 7 cards, the hand was empty
-    assert CardsDrawn(player=True, count=7) in events
+    assert_drew(events, s.player, 7)
     assert len(s.player.hand) == 7
 
 
@@ -269,7 +274,7 @@ def test_hand_is_capped_at_seven():
     s = battle(hand=[card(100 + i, STRIKE) for i in range(6)])
     s, events = apply(s, EndTurn())
     assert len(s.player.hand) == 7
-    assert CardsDrawn(player=True, count=1) in events
+    assert_drew(events, s.player, 1)
 
 
 def test_empty_deck_is_refilled_from_discard():

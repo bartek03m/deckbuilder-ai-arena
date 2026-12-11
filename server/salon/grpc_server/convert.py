@@ -7,6 +7,8 @@ from salon_proto import game_pb2 as pb
 from salon.cards import Color, Tab
 from salon.engine import events as ev
 from salon.engine.state import BattleResult, BattleState, GameCard, SideState, DamageSource
+from salon.engine.rules import legal_actions, play_preview, attack_totals
+from salon.automata.interface import PlayCard
 
 _COLOR_TO_PB = {
     Color.RED: pb.COLOR_RED,
@@ -66,6 +68,26 @@ def card_back_to_proto(card: GameCard) -> pb.CardBack:
     """A hidden card - only its colors are visible."""
     return pb.CardBack(colors=[color_to_proto(c) for c in card.instance.card.colors])
 
+def play_options_to_proto(state: BattleState) -> list[pb.PlayOption]:
+    if not state.player_turn or state.result != BattleResult.ONGOING:
+        return []
+    actions = [action for action in legal_actions(state) if isinstance(action, PlayCard)]
+    play_options = []
+    
+    for play_card in actions:
+        cost, tab = play_preview(state, play_card)
+        play_options.append(pb.PlayOption(
+            card_uid=play_card.card_uid,
+            connect=play_card.connect,
+            tab_color=color_to_proto(tab.color) if tab else pb.COLOR_UNSPECIFIED,
+            tab_value=tab.value if tab else 0,
+            cost=cost,
+        ))
+    return play_options
+
+def row_preview_to_proto(state: BattleState) -> pb.RowPreview:
+    damage, shield, draw = attack_totals(state.row)
+    return pb.RowPreview(damage=damage, shield=shield, draw=draw)
 
 def side_to_proto(side: SideState) -> pb.Side:
     return pb.Side(
@@ -88,6 +110,8 @@ def state_to_proto(state: BattleState) -> pb.BattleState:
         enemy_hand=[card_back_to_proto(c) for c in state.enemy.hand],
         round=state.round,
         result=_RESULT_TO_PB[state.result],
+        play_options=play_options_to_proto(state),
+        row_preview=row_preview_to_proto(state),
     )
 
 
@@ -104,7 +128,9 @@ def event_to_proto(event: ev.Event) -> pb.Event:
     if isinstance(event, ev.ShieldChanged):
         return pb.Event(shield_changed=pb.ShieldChanged(player=event.player, value=event.value))
     if isinstance(event, ev.CardsDrawn):
-        return pb.Event(cards_drawn=pb.CardsDrawn(player=event.player, count=event.count))
+        return pb.Event(cards_drawn=pb.CardsDrawn(player=event.player, count=event.count,
+                                                  cards=[card_to_proto(c) for c in event.cards if event.player],
+                                                  backs=[card_back_to_proto(c) for c in event.cards if not event.player]))
     if isinstance(event, ev.EnergyChanged):
         return pb.Event(energy_changed=pb.EnergyChanged(player=event.player, value=event.value))
     if isinstance(event, ev.CardsDiscarded):
