@@ -3,8 +3,9 @@
 import pytest
 
 from salon import arena
-from salon.arena import ARENA_HP, ArenaReport, format_report, main, play_battle, run_arena
+from salon.arena import ARENA_HP, DECK_ID, ArenaReport, format_report, main, play_battle, run_arena
 from salon.automata.interface import EndTurn
+from salon.cards import CardInstance, load_deck
 from salon.engine.state import BattleResult
 
 ARENA_GAMES = 20
@@ -16,16 +17,19 @@ class PassiveBot:
     name = "Passive"
 
     def __init__(self, seed: int) -> None:
+        """Take a seed like every automaton; this one never uses it."""
         self.seed = seed
 
     def choose_action(self, obs, legal):
+        """End the turn whatever the observation."""
         return EndTurn()
 
 
 def fake_play_battle(result: BattleResult, rounds: int, calls: list[bool]):
-    """Return a stand-in for `play_battle` that records `a_is_player` and returns a fixed result."""
+    """Return a stand-in for `play_battle` that records `a_is_player` and gives a fixed result."""
 
-    def play(name_a, name_b, a_is_player, battle_seed, seed_a, seed_b):
+    def play(name_a, name_b, a_is_player, battle_seed, seed_a, seed_b, deck):
+        """Record which side A plays and return the fixed result."""
         calls.append(a_is_player)
         return result, rounds
 
@@ -83,18 +87,21 @@ def test_unfinished_battles_count_as_draws(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_both_sides_get_the_same_deck_and_hp(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every battle starts with the same deck and ARENA_HP on both sides."""
+    """Both sides start the battle with the deck given to play_battle and with ARENA_HP."""
     calls = []
     real_create_battle = arena.create_battle
 
     def spy(seed, player_deck, enemy_deck, **kwargs):
+        """Record the decks and HP of the new battle and create it."""
         calls.append((player_deck, enemy_deck, kwargs))
         return real_create_battle(seed, player_deck, enemy_deck, **kwargs)
 
     monkeypatch.setattr(arena, "create_battle", spy)
-    play_battle("cog", "cog", True, 1, 2, 3)
+    deck = load_deck(DECK_ID)
+    play_battle("cog", "cog", True, 1, 2, 3, deck)
     player_deck, enemy_deck, kwargs = calls[0]
-    assert player_deck == enemy_deck
+    assert player_deck is deck
+    assert enemy_deck is deck
     assert kwargs == {"player_hp": ARENA_HP, "enemy_hp": ARENA_HP}
 
 
@@ -102,7 +109,7 @@ def test_play_battle_stops_at_round_limit(monkeypatch: pytest.MonkeyPatch) -> No
     """Two automata that never attack are stopped after MAX_ROUNDS."""
     monkeypatch.setitem(arena.AUTOMATA, "passive", PassiveBot)
     monkeypatch.setattr(arena, "MAX_ROUNDS", 5)
-    result, rounds = play_battle("passive", "passive", True, 1, 2, 3)
+    result, rounds = play_battle("passive", "passive", True, 1, 2, 3, load_deck(DECK_ID))
     assert result == BattleResult.ONGOING
     assert rounds == 5
 
@@ -156,7 +163,8 @@ def test_each_pair_of_battles_shares_one_deal(monkeypatch: pytest.MonkeyPatch) -
     """Both battles of a pair use the same battle seed, the next pair gets a new one."""
     battle_seeds: list[int] = []
 
-    def play(name_a, name_b, a_is_player, battle_seed, seed_a, seed_b):
+    def play(name_a, name_b, a_is_player, battle_seed, seed_a, seed_b, deck):
+        """Record the battle seed and let the player side win."""
         battle_seeds.append(battle_seed)
         return BattleResult.WON, 1
 
@@ -165,6 +173,21 @@ def test_each_pair_of_battles_shares_one_deal(monkeypatch: pytest.MonkeyPatch) -
     assert battle_seeds[0] == battle_seeds[1]
     assert battle_seeds[2] == battle_seeds[3]
     assert battle_seeds[0] != battle_seeds[2]
+
+
+def test_run_arena_loads_the_deck_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A series reads the deck from disk once, not before every battle."""
+    loaded: list[str] = []
+    real_load_deck = arena.load_deck
+
+    def counting_load_deck(deck_id: str) -> list[CardInstance]:
+        """Remember which deck is loaded and load it."""
+        loaded.append(deck_id)
+        return real_load_deck(deck_id)
+
+    monkeypatch.setattr(arena, "load_deck", counting_load_deck)
+    run_arena("cog", "cog", 4, 0)
+    assert loaded == [DECK_ID]
 
 
 @pytest.mark.parametrize("games", [0, -1])

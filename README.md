@@ -27,3 +27,13 @@ python -m salon.text_mode --automaton cog --seed 7
 ```
 
 `--seed` is optional (a random seed is printed). `--watch` lets two automata play each other, `--debug` prints the full state. `--player-hp` and `--enemy-hp` set the starting HP (default 50/30, or 30/30 with `--watch`). Colors are on in a terminal; `--no-color` (or the `NO_COLOR` variable) turns them off.
+
+## Engine benchmark
+
+Measure the engine speed (from the `server/` folder):
+
+```
+python -m salon.bench
+```
+
+It prints state copies, `apply` calls and whole Cog–Cog battles per second. `--copies`, `--applies` and `--battles` set how many of each to run, and `--seed` sets which battles are played. The rates depend on the machine, so compare runs made on the same one.
