@@ -69,7 +69,8 @@ def sample_state() -> BattleState:
     return BattleState(
         player=_side(0, hp=17, max_hp=50, shield=3, energy=2),
         enemy=_side(10, hp=9, max_hp=30, shield=5, energy=1),
-        row=[RowCard(_card(20, (tab,))), RowCard(_card(21), connected=True, tab=tab)],
+        row=[RowCard(_card(20, (tab,)), paid=1, hand_index=2),
+             RowCard(_card(21), paid=2, hand_index=4, connected=True, tab=tab)],
         round=12,
         rng=random.Random(7),
         player_turn=False,
@@ -157,7 +158,7 @@ def test_clone_shares_row_entries_and_cards() -> None:
 
 def test_row_card_is_frozen() -> None:
     """A row entry cannot change after it is created, so copies of the state can share it."""
-    entry = RowCard(_card(1))
+    entry = RowCard(_card(1), paid=1, hand_index=0)
     with pytest.raises(dataclasses.FrozenInstanceError):
         entry.connected = True
 
@@ -172,7 +173,7 @@ def test_changing_the_clone_leaves_the_original(battle: Decks, seed: int, steps:
 
     _change_side(clone.player)
     _change_side(clone.enemy)
-    clone.row.append(RowCard(_card(EXTRA_UID)))
+    clone.row.append(RowCard(_card(EXTRA_UID), paid=1, hand_index=0))
     clone.round += 1
     clone.player_turn = not clone.player_turn
     clone.result = BattleResult.WON

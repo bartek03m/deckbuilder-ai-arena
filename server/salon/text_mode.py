@@ -33,6 +33,7 @@ from salon.engine.events import (
     ShieldChanged,
     TabActivated,
     TurnStarted,
+    CardReturned,
 )
 from salon.engine.rules import legal_actions, play_preview
 from salon.engine.state import BattleResult, BattleState, DamageSource, GameCard, SideState
@@ -245,6 +246,8 @@ def format_event(event: Event, color: bool = False) -> str:
         return f"{_side_name(event.player)} energy is now {event.value}"
     if isinstance(event, CardsDiscarded):
         return f"{_side_name(event.player)} discarded {_count_cards(len(event.card_uids))}"
+    if isinstance(event, CardReturned):
+        return f"{_side_name(event.player)} took back {format_card(event.card, color)}, energy is now {event.energy}"
     if isinstance(event, BattleEnded):
         return f"Battle ended: {event.result.value}"
     if isinstance(event, TurnStarted):
