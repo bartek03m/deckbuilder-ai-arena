@@ -59,7 +59,7 @@ def battle(hand, row=(), energy=3):
     """Battle with a hand-set state instead of a random starting hand."""
     s = create_battle(1, deck(), deck())
     s.player.hand = list(hand)
-    s.row = [RowCard(c) for c in row]
+    s.row = [RowCard(c, paid=c.instance.card.cost, hand_index=0) for c in row]
     s.player.energy = energy
     return s
 

@@ -55,5 +55,12 @@ class TurnStarted:
 class BattleEnded:
     result: BattleResult
 
+@dataclass(frozen=True)
+class CardReturned:
+    player: bool
+    card: GameCard
+    hand_index: int
+    energy: int
+
 Event = Union[CardPlayed, TabActivated, Damage, ShieldChanged,      # Event can be any of the Union types
-              CardsDrawn, EnergyChanged, CardsDiscarded, TurnStarted, BattleEnded]
+              CardsDrawn, EnergyChanged, CardsDiscarded, TurnStarted, BattleEnded, CardReturned]

@@ -9,9 +9,9 @@ from salon_proto import game_pb2_grpc as rpc
 from salon.automata.cog import Cog
 from salon.automata.interface import EndTurn, PlayCard
 from salon.cards import load_deck
-from salon.engine.apply import apply
+from salon.engine.apply import apply, undo_last_card
 from salon.engine.battle import create_battle
-from salon.engine.rules import legal_actions
+from salon.engine.rules import legal_actions, can_undo
 from salon.engine.state import BattleResult
 from salon.engine.turn import automaton_turn
 from salon.grpc_server import convert
@@ -94,6 +94,15 @@ class Game(rpc.GameServicer):
             context.abort(grpc.StatusCode.FAILED_PRECONDITION, "this card cannot be played like that now")
 
         self.state, events = apply(self.state, action)
+        return self._turn_result(events)
+
+    def UndoCard(self, request, context):
+        self._check_session(request, context)
+        self._check_started(context)
+
+        if not self.state.player_turn or not can_undo(self.state):
+            context.abort(grpc.StatusCode.FAILED_PRECONDITION, "no card to take back from row")
+        self.state, events = undo_last_card(self.state)
         return self._turn_result(events)
 
     def EndTurn(self, request, context):

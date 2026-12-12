@@ -7,7 +7,7 @@ from salon_proto import game_pb2 as pb
 from salon.cards import Color, Tab
 from salon.engine import events as ev
 from salon.engine.state import BattleResult, BattleState, GameCard, SideState, DamageSource
-from salon.engine.rules import legal_actions, play_preview, attack_totals
+from salon.engine.rules import legal_actions, play_preview, attack_totals, can_undo
 from salon.automata.interface import PlayCard
 
 _COLOR_TO_PB = {
@@ -112,6 +112,7 @@ def state_to_proto(state: BattleState) -> pb.BattleState:
         result=_RESULT_TO_PB[state.result],
         play_options=play_options_to_proto(state),
         row_preview=row_preview_to_proto(state),
+        can_undo=state.player_turn and can_undo(state),        
     )
 
 
@@ -140,6 +141,9 @@ def event_to_proto(event: ev.Event) -> pb.Event:
         return pb.Event(battle_ended=pb.BattleEnded(result=_RESULT_TO_PB[event.result]))
     if isinstance(event, ev.TurnStarted):
         return pb.Event(turn_started=pb.TurnStarted(player=event.player, round=event.round))
+    if isinstance(event, ev.CardReturned):
+        return pb.Event(card_returned=pb.CardReturned(player=event.player, card=card_to_proto(event.card),
+                                                      hand_index=event.hand_index, energy=event.energy))
     raise TypeError(f"unknown event: {event!r}")
 
 

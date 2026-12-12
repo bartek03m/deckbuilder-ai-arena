@@ -77,6 +77,8 @@ class RowCard:
     """A card in the row; frozen, so copies of the battle state share the same entries."""
 
     card: GameCard
+    paid: int
+    hand_index: int
     connected: bool = False  # by default card is not connected
     tab: Tab | None = None  # tab is Tab if there is connection or is None (by default is None)
 

@@ -1,7 +1,8 @@
 from salon.automata.interface import Action, PlayCard
 from salon.engine.events import (CardPlayed, CardsDiscarded, EnergyChanged, Event,
-                                 TabActivated, Damage, BattleEnded, ShieldChanged, CardsDrawn, TurnStarted)
-from salon.engine.rules import legal_actions, play_preview, attack_totals
+                                 TabActivated, Damage, BattleEnded, ShieldChanged,
+                                 CardsDrawn, TurnStarted, CardReturned)
+from salon.engine.rules import legal_actions, play_preview, attack_totals, can_undo
 from salon.engine.state import BattleState, RowCard, BattleResult, DamageSource
 from salon.engine.battle import TURN_ENERGY, draw_cards, sudden_death_loss
 
@@ -24,12 +25,13 @@ def _play_card(state: BattleState, action: PlayCard, events: list[Event]) -> Non
     player = state.player_turn
     side = state.active_side
     card = next(c for c in side.hand if c.uid == action.card_uid) # next stops at the first fitting element
+    hand_index = side.hand.index(card)
     previous = state.row[-1] if state.row else None
     cost, tab = play_preview(state, action)
 
     side.hand.remove(card)
     side.energy -= cost
-    state.row.append(RowCard(card, connected=action.connect, tab=tab))
+    state.row.append(RowCard(card, connected=action.connect, tab=tab, paid=cost, hand_index=hand_index))
 
     events.append(CardPlayed(by_player=player, card=card))
     if tab is not None:
@@ -96,3 +98,18 @@ def _start_turn(state: BattleState, events: list[Event]) -> None:
 
     new_side.energy = TURN_ENERGY
     events.append(EnergyChanged(player=state.player_turn, value=TURN_ENERGY))
+
+def undo_last_card(state: BattleState) -> tuple[BattleState, list[Event]]:
+    if not can_undo(state):
+        raise ValueError("nothing to undo")
+
+    new = state.clone_state()
+    side = new.active_side
+    events = []
+
+    undo_card = new.row.pop(-1)
+    side.hand.insert(undo_card.hand_index, undo_card.card)
+    side.energy += undo_card.paid
+    events.append(CardReturned(player=new.player_turn, card=undo_card.card,
+                               hand_index=undo_card.hand_index, energy=side.energy))
+    return new, events

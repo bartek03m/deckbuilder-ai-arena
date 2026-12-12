@@ -116,7 +116,7 @@ def test_connect_with_empty_row_is_rejected(stub):
 @pytest.mark.parametrize("tab_color", [pb.COLOR_UNSPECIFIED, pb.COLOR_GREEN])
 def test_connected_card_activates_tab_and_is_cheaper(stub, game, tab_color):
     run = _start(stub)
-    game.state.row = [RowCard(_card("strike", 1000, (Tab(Color.GREEN, 2),)))]
+    game.state.row = [RowCard(_card("strike", 1000, (Tab(Color.GREEN, 2),)), paid=1, hand_index=0)]
     game.state.player.hand.append(_card("block", 1001))
 
     result = _play(stub, run, 1001, connect=True, tab_color=tab_color)
