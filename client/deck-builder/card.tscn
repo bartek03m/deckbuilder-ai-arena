@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://cgnkpdyvua7ub"]
 
 [ext_resource type="Script" uid="uid://cci6ukdga67jt" path="res://Card.cs" id="1_kikvd"]
+[ext_resource type="Texture2D" uid="uid://xwwc1hbwym5v" path="res://assets/gear.png" id="2_rjlel"]
 
 [node name="Card" type="ColorRect" unique_id=1797523952]
 custom_minimum_size = Vector2(130, 180)
@@ -45,3 +46,21 @@ offset_top = 30.0
 offset_right = 149.9997
 offset_bottom = 150.0
 mouse_filter = 2
+
+[node name="CardBackIcon" type="TextureRect" parent="." unique_id=1607633342]
+visible = false
+modulate = Color(1, 1, 1, 0.7294118)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 14.0
+offset_top = 14.0
+offset_right = -14.0
+offset_bottom = -14.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_rjlel")
+expand_mode = 1
+stretch_mode = 5
