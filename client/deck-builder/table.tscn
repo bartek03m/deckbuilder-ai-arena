@@ -2,6 +2,45 @@
 
 [ext_resource type="Script" uid="uid://gcesh32yqrqe" path="res://Table.cs" id="1_table"]
 
+[sub_resource type="LabelSettings" id="LabelSettings_kl0hw"]
+font_size = 20
+
+[sub_resource type="FontFile" id="FontFile_v5i0k"]
+cache/0/variation_coordinates = {}
+cache/0/face_index = 0
+cache/0/embolden = 0.0
+cache/0/transform = Transform2D(1, 0, 0, 1, 0, 0)
+cache/0/spacing_top = 0
+cache/0/spacing_bottom = 0
+cache/0/spacing_space = 0
+cache/0/spacing_glyph = 0
+cache/0/baseline_offset = 0.0
+cache/0/16/0/ascent = 0.0
+cache/0/16/0/descent = 0.0
+cache/0/16/0/underline_position = 0.0
+cache/0/16/0/underline_thickness = 0.0
+cache/0/16/0/scale = 1.0
+cache/0/27/0/ascent = 0.0
+cache/0/27/0/descent = 0.0
+cache/0/27/0/underline_position = 0.0
+cache/0/27/0/underline_thickness = 0.0
+cache/0/27/0/scale = 1.0
+cache/0/24/0/ascent = 0.0
+cache/0/24/0/descent = 0.0
+cache/0/24/0/underline_position = 0.0
+cache/0/24/0/underline_thickness = 0.0
+cache/0/24/0/scale = 1.0
+
+[sub_resource type="LabelSettings" id="LabelSettings_jd0nb"]
+font = SubResource("FontFile_v5i0k")
+font_size = 24
+
+[sub_resource type="Theme" id="Theme_67vji"]
+default_font_size = 24
+
+[sub_resource type="LabelSettings" id="LabelSettings_vjl2i"]
+font_size = 20
+
 [node name="Table" type="Control" unique_id=1394611660]
 layout_mode = 3
 anchors_preset = 15
@@ -39,24 +78,28 @@ alignment = 1
 [node name="EnemyEnergyLabel" type="Label" parent="TopBar/EnemyStats/EnemyStatsVBox" unique_id=1205777568]
 layout_mode = 2
 text = "Energy: 2"
+label_settings = SubResource("LabelSettings_kl0hw")
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="EnemyNameLabel" type="Label" parent="TopBar/EnemyStats/EnemyStatsVBox" unique_id=11655170]
 layout_mode = 2
 text = "Enemy"
+label_settings = SubResource("LabelSettings_kl0hw")
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="EnemyHpLabel" type="Label" parent="TopBar/EnemyStats/EnemyStatsVBox" unique_id=1772212990]
 layout_mode = 2
 text = "HP: 30 / 30"
+label_settings = SubResource("LabelSettings_kl0hw")
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="EnemyShieldLabel" type="Label" parent="TopBar/EnemyStats/EnemyStatsVBox" unique_id=566246342]
 layout_mode = 2
 text = "Shield: 0"
+label_settings = SubResource("LabelSettings_kl0hw")
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -67,13 +110,14 @@ theme_override_constants/separation = 10
 alignment = 1
 
 [node name="RoundPanel" type="PanelContainer" parent="TopBar" unique_id=32095614]
-custom_minimum_size = Vector2(140, 0)
+custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
 size_flags_horizontal = 8
 
 [node name="RoundLabel" type="Label" parent="TopBar/RoundPanel" unique_id=1088089053]
 layout_mode = 2
 text = "Round 1"
+label_settings = SubResource("LabelSettings_jd0nb")
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -136,11 +180,12 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -144.0
-offset_top = 24.0
+offset_left = -180.0
+offset_top = 96.0
 offset_right = -16.0
-offset_bottom = 78.0
+offset_bottom = 164.0
 grow_horizontal = 0
+theme = SubResource("Theme_67vji")
 text = "ATTACK!"
 
 [node name="BottomBar" type="HBoxContainer" parent="." unique_id=569703802]
@@ -164,18 +209,21 @@ alignment = 1
 [node name="EnergyLabel" type="Label" parent="BottomBar/PlayerStats/StatsVBox" unique_id=1561437846]
 layout_mode = 2
 text = "Energy: 3"
+label_settings = SubResource("LabelSettings_vjl2i")
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="HpLabel" type="Label" parent="BottomBar/PlayerStats/StatsVBox" unique_id=1727352041]
 layout_mode = 2
 text = "HP: 50/50"
+label_settings = SubResource("LabelSettings_vjl2i")
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="ShieldLabel" type="Label" parent="BottomBar/PlayerStats/StatsVBox" unique_id=1374931970]
 layout_mode = 2
 text = "Shield: 0"
+label_settings = SubResource("LabelSettings_vjl2i")
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -191,6 +239,7 @@ custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
 
 [node name="PreviewVBox" type="VBoxContainer" parent="BottomBar/TurnPreview" unique_id=2121402116]
+visible = false
 layout_mode = 2
 alignment = 1
 
