@@ -10,7 +10,7 @@ from salon.automata.cog import Cog
 from salon.automata.interface import Action, EndTurn, Observation, PlayCard
 from salon.engine import turn as turn_module
 from salon.engine.apply import apply
-from salon.engine.events import BattleEnded, Damage, EnergyChanged
+from salon.engine.events import BattleEnded, Damage, EnergyChanged, Event
 from salon.engine.observation import observe
 from salon.engine.rules import legal_actions
 from salon.engine.state import BattleResult, BattleState, DamageSource
@@ -157,3 +157,29 @@ def test_servicer_end_turn_gives_bot_only_enemy_observations(
     game.EndTurn(pb.EndTurnRequest(session_id=game.session_id), None)
     assert seen_sides
     assert set(seen_sides) == {False}
+
+
+@pytest.mark.parametrize("for_player", [False, True])
+def test_on_action_gets_every_action(for_player: bool) -> None:
+    """on_action gets the side, the bot's observation, its action and the events, in order."""
+    state = new_battle(6)
+    if not for_player:
+        state, _ = apply(state, EndTurn())
+    recorder = RecordingAutomaton(6)
+    calls: list[tuple[bool, Observation, Action, list[Event]]] = []
+
+    def on_action(side: bool, obs: Observation, action: Action, events: list[Event]) -> None:
+        """Remember the arguments of one call."""
+        calls.append((side, obs, action, events))
+
+    _, all_events = automaton_turn(state, recorder, for_player=for_player, on_action=on_action)
+    replayed = state
+    logged_events = []
+    for side, _, action, events in calls:
+        assert side == for_player
+        replayed, expected_events = apply(replayed, action)
+        assert events == expected_events
+        logged_events += events
+    assert [call[1] for call in calls] == [obs for obs, _ in recorder.seen]
+    assert calls[-1][2] == EndTurn()
+    assert logged_events == all_events
