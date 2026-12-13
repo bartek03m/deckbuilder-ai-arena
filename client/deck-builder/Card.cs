@@ -20,6 +20,7 @@ public partial class Card : ColorRect
 	private Label _nameLabel;
 	private Label _effectLabel;
 	private VBoxContainer _tabsContainer;
+	private TextureRect _cardBackIcon;
 
 	// CARD DATA
 	private int _cardUid;
@@ -59,6 +60,7 @@ public partial class Card : ColorRect
 		_nameLabel = GetNode<Label>("NameLabel");
 		_effectLabel = GetNode<Label>("EffectLabel");
 		_tabsContainer = GetNode<VBoxContainer>("TabsContainer");
+		_cardBackIcon = GetNode<TextureRect>("CardBackIcon");
 		_costLabel.MouseFilter = MouseFilterEnum.Ignore;
 		_nameLabel.MouseFilter = MouseFilterEnum.Ignore;
 		_effectLabel.MouseFilter = MouseFilterEnum.Ignore;
@@ -126,6 +128,7 @@ public partial class Card : ColorRect
 
 		// Tabs
 		RebuildTabs(data.Tabs);
+		_cardBackIcon.Hide();
 
 		QueueRedraw();
 		Show();
@@ -149,6 +152,7 @@ public partial class Card : ColorRect
 		_effectLabel.Text = "";
 
 		ClearTabs();
+		_cardBackIcon.Show();
 		QueueRedraw();
 		Show();
 	}
@@ -198,7 +202,11 @@ public partial class Card : ColorRect
 			);
 		}
 
-		if (!_isCardBack && _costLabel != null && !string.IsNullOrEmpty(_costLabel.Text))
+		if (_isCardBack)
+		{
+			DrawRect(new Rect2(8, 8, Size.X - 16, Size.Y - 16), new Godot.Color(1, 1, 1, 0.45f), false, 2.0f);
+		}
+		else if (_costLabel != null && !string.IsNullOrEmpty(_costLabel.Text))
 		{
 			Vector2 orbCenter = new Vector2(20, 18);
 			DrawCircle(orbCenter, 13, new Godot.Color("f1c40f"));
@@ -223,6 +231,7 @@ public partial class Card : ColorRect
 	private void RebuildTabs(Google.Protobuf.Collections.RepeatedField<ProtoTab> tabs)
 	{
 		ClearTabs();
+		_cardBackIcon.Show();
 		if (tabs == null) return;
 
 		foreach (var tab in tabs)

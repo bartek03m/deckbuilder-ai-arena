@@ -20,7 +20,7 @@ public partial class Table : Control
 	[Export] public string ServerAddress { get; set; } = "http://127.0.0.1:50051";
 
 	// Pause after each event so the player can follow what happens
-	[Export] public float EventDelay { get; set;} = 0.1f;
+	[Export] public float EventDelay { get; set;} = 0.3f;
 	[Export] public float EndScreenDelay { get; set; } = 0.6f;
 
 	// Emitted when the BattleEnded event is played
@@ -252,6 +252,9 @@ public partial class Table : Control
 			case ProtoEvent.KindOneofCase.CardsDiscarded:
 				RemoveFromRow(e.CardsDiscarded.CardUids);
 				break;
+			case ProtoEvent.KindOneofCase.CardsDrawn:
+				OnCardsDrawn(e.CardsDrawn);
+				break;
 			case ProtoEvent.KindOneofCase.BattleEnded:
 				_battleOver = true;
 				EmitSignal(SignalName.BattleFinished, (int)e.BattleEnded.Result);
@@ -421,10 +424,7 @@ public partial class Table : Control
 
 		// ENEMY HAND
 		foreach (var b in state.EnemyHand) {
-			var cardInstance = CardScene.Instantiate<Card>();
-			_enemyHandContainer.AddChild(cardInstance);
-			cardInstance.CustomMinimumSize = new Vector2(117, 162);
-			cardInstance.SetCardBack(b);
+			AddEnemyCardBack(b);
 		}
 
 		// CARDS ON TABLE
@@ -435,6 +435,22 @@ public partial class Table : Control
 		{
 			AddRowCard(c);
 		}
+	}
+
+	private void OnCardsDrawn(CardsDrawn drawn)
+	{
+		if (drawn.Player) return;
+
+		foreach (var back in drawn.Backs)
+			AddEnemyCardBack(back);
+	}
+
+	private void AddEnemyCardBack(CardBack back)
+	{
+		var cardInstance = CardScene.Instantiate<Card>();
+		_enemyHandContainer.AddChild(cardInstance);
+		cardInstance.CustomMinimumSize = new Vector2(117, 162);
+		cardInstance.SetCardBack(back);
 	}
 
 	private void ClearContainer(Node container) {
