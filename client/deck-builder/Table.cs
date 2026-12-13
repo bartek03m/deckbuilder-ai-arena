@@ -88,6 +88,9 @@ public partial class Table : Control
 	//Player can act only when no request is waiting
 	private bool CanAct => !_requestPending && !IsBusy && !_battleOver;
 
+	//From the last state: the server allows taking back the last card in row
+	private bool _canUndo;
+
 	// _Ready 
 	public override async void _Ready()
 	{
@@ -181,6 +184,23 @@ public partial class Table : Control
 			ReturnCardsToHand();
 	}
 
+	// click on the last card in the row = take it back to the hand
+	private async void OnRowCardClicked(int cardUid)
+	{
+		if (!_canUndo || LastRowCard()?.CardUid != cardUid)
+		{
+			ReturnCardsToRow();
+			return;
+		}
+
+		bool undone = await RunRequestAsync(() => _service.UndoCardAsync(_sessionId));
+		if (!undone)
+			ReturnCardsToRow();
+	}
+
+	// a row card dragged anywhere goes back to its place
+	private void OnRowCardDropped(int cardUid, Vector2 globalPosition) => ReturnCardsToRow();
+
 	private DropTarget GetDropTarget(Vector2 mouse)
 	{
 		if(!_rowContainer.GetGlobalRect().HasPoint(mouse))
@@ -271,6 +291,8 @@ public partial class Table : Control
 		}
 	}
 
+	private void ReturnCardsToRow() => _rowContainer.QueueSort();
+
 	// A dragged card stays where it was dropped; sorting puts every card back to its place in a row.
 	private void ReturnCardsToHand() => _playerHandContainer.QueueSort();
 
@@ -285,6 +307,10 @@ public partial class Table : Control
 			card.SetPlayable(playable);
 			card.MouseFilter = canAct && playable ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
 		}
+		// only the last card in the row reacts to the mouse, and only when undo is allowed
+		var lastRowCard = LastRowCard();
+		foreach (var card in _rowContainer.GetChildren().OfType<Card>())
+			card.MouseFilter = canAct && _canUndo && card == lastRowCard ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
 	}
 
 	// UPDATE STATE
@@ -295,6 +321,7 @@ public partial class Table : Control
 		_battleOver = state.Result != BattleResult.Ongoing;
 		_playOptions.Clear();
 		_playOptions.AddRange(state.PlayOptions);
+		_canUndo = state.CanUndo;
 		UpdateStats(state);
 		UpdateRowPreview(state.RowPreview);
 		UpdateCards(state);
@@ -401,7 +428,7 @@ public partial class Table : Control
 		}
 	}
 
-	//Cards in the row only show what was played, ignore the mouse (later changed when undo comes probably...)
+	// Cards in the row ignore the mouse; RefreshInput unlocks the last one when undo is allowed
 	private Card AddRowCard(ProtoCard data)
 	{
 		var cardInstance = CardScene.Instantiate<Card>();
@@ -409,6 +436,8 @@ public partial class Table : Control
 		cardInstance.SetCardData(data);
 		cardInstance.SizeFlagsVertical = SizeFlags.ShrinkCenter;
 		cardInstance.MouseFilter = MouseFilterEnum.Ignore;
+		cardInstance.CardClicked += OnRowCardClicked;
+		cardInstance.CardDropped += OnRowCardDropped;
 
 		return cardInstance;
 	}
