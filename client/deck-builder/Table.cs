@@ -385,6 +385,9 @@ public partial class Table : Control
 				await OnTabActivatedAsync(e.TabActivated);
 				animated = true;
 				break;
+			case ProtoEvent.KindOneofCase.CardReturned:
+				OnCardReturned(e.CardReturned);
+				break;
 		}
 
 		if (EventDelay > 0 && (!animated || AnimDuration <= 0))
@@ -440,6 +443,19 @@ public partial class Table : Control
 		cardInstance.CardDropped += OnRowCardDropped;
 
 		return cardInstance;
+	}
+
+	//the card goes back to its old place in the hand, energy comes from the event
+	//row preview and play options come with the new state right after this event
+	private void OnCardReturned(CardReturned returned)
+	{
+		if (!returned.Player || returned.Card == null) return;
+
+		RemoveFromRow(new[] { returned.Card.Uid });
+		var card = AddHandCard(returned.Card);
+		int index = Math.Clamp(returned.HandIndex, 0, _playerHandContainer.GetChildCount() - 1);
+		_playerHandContainer.MoveChild(card, index);
+		SetEnergyLabel(true, returned.Energy);
 	}
 
 	private void RemoveFromRow(IEnumerable<int> cardUids)
