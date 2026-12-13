@@ -1,5 +1,8 @@
 """Tests for the arena: series of automaton battles, the report and the CLI."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from salon import arena
@@ -7,6 +10,7 @@ from salon.arena import ARENA_HP, DECK_ID, ArenaReport, format_report, main, pla
 from salon.automata.interface import EndTurn
 from salon.cards import CardInstance, load_deck
 from salon.engine.state import BattleResult
+from salon.game_log import replay
 
 ARENA_GAMES = 20
 
@@ -28,7 +32,7 @@ class PassiveBot:
 def fake_play_battle(result: BattleResult, rounds: int, calls: list[bool]):
     """Return a stand-in for `play_battle` that records `a_is_player` and gives a fixed result."""
 
-    def play(name_a, name_b, a_is_player, battle_seed, seed_a, seed_b, deck):
+    def play(name_a, name_b, a_is_player, battle_seed, seed_a, seed_b, deck, log_path=None):
         """Record which side A plays and return the fixed result."""
         calls.append(a_is_player)
         return result, rounds
@@ -163,7 +167,7 @@ def test_each_pair_of_battles_shares_one_deal(monkeypatch: pytest.MonkeyPatch) -
     """Both battles of a pair use the same battle seed, the next pair gets a new one."""
     battle_seeds: list[int] = []
 
-    def play(name_a, name_b, a_is_player, battle_seed, seed_a, seed_b, deck):
+    def play(name_a, name_b, a_is_player, battle_seed, seed_a, seed_b, deck, log_path=None):
         """Record the battle seed and let the player side win."""
         battle_seeds.append(battle_seed)
         return BattleResult.WON, 1
@@ -195,3 +199,24 @@ def test_run_arena_rejects_no_games(games: int) -> None:
     """The arena needs at least one battle, otherwise the averages would divide by zero."""
     with pytest.raises(ValueError, match="greater than 0"):
         run_arena("cog", "cog", games, 0)
+
+
+def test_log_dir_writes_one_replayable_file_per_battle(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    """--log-dir saves every battle so it replays to its result, and the report stays the same."""
+    argv = ["--a", "cog", "--b", "custodian", "--games", "4", "--seed", "3"]
+    main(argv)
+    plain_report = capsys.readouterr().out
+    main(argv + ["--log-dir", str(tmp_path / "logs")])
+    assert capsys.readouterr().out == plain_report
+    paths = sorted((tmp_path / "logs").iterdir())
+    player_names = []
+    for path in paths:
+        lines = path.read_text(encoding="utf-8").splitlines()
+        state = replay(path)
+        end = {"type": "battle_end", "result": state.result.value, "rounds": state.round}
+        assert json.loads(lines[-1]) == end
+        assert state.result != BattleResult.ONGOING
+        player_names.append(json.loads(lines[0])["player"]["name"])
+    assert player_names == ["Cog", "Custodian", "Cog", "Custodian"]
