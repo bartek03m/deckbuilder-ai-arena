@@ -32,6 +32,7 @@ public partial class Card : ColorRect
 	private bool _isDragging; // true = player is dragging the card
 	private Vector2 _dragOffset; // offset between mouse position and card position
 	private Vector2 _pressPosition; // mouse position when clicked, to distinguish click from drag
+	private static readonly Godot.Color DisabledTint = new(0.45f, 0.45f, 0.45f, 1f); // gray tint for a card that is not playable
 
 	// COLOR PALETTE	
 	// CardColors — card background color
@@ -159,6 +160,19 @@ public partial class Card : ColorRect
 	
 	public int CardUid => _cardUid;
 	public IReadOnlyList<ProtoColor> ShownColors => _currentColors;
+
+	/// <summary>
+	/// True  while the player holds the card with mouse. Table reads it to show drop
+	/// </summary>
+	public bool IsDragging => _isDragging;
+
+	/// <summary>
+	/// Greys the card when server sent no play option for it
+	/// </summary>
+	public void SetPlayable(bool playable)
+	{
+		Modulate = playable ? Colors.White : DisabledTint;
+	}
 
 	/// <summary>
 	/// Returns the background color of a card based on its base colors from the proto.
