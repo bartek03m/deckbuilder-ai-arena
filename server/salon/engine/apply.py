@@ -99,7 +99,12 @@ def _start_turn(state: BattleState, events: list[Event]) -> None:
     new_side.energy = TURN_ENERGY
     events.append(EnergyChanged(player=state.player_turn, value=TURN_ENERGY))
 
+
 def undo_last_card(state: BattleState) -> tuple[BattleState, list[Event]]:
+    """Take the last card from the row back to its place in the hand and refund what it cost.
+
+    Pure function like apply: the given state is not changed
+    """
     if not can_undo(state):
         raise ValueError("nothing to undo")
 

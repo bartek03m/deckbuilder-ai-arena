@@ -73,7 +73,7 @@ def play_options_to_proto(state: BattleState) -> list[pb.PlayOption]:
         return []
     actions = [action for action in legal_actions(state) if isinstance(action, PlayCard)]
     play_options = []
-    
+
     for play_card in actions:
         cost, tab = play_preview(state, play_card)
         play_options.append(pb.PlayOption(
@@ -112,7 +112,7 @@ def state_to_proto(state: BattleState) -> pb.BattleState:
         result=_RESULT_TO_PB[state.result],
         play_options=play_options_to_proto(state),
         row_preview=row_preview_to_proto(state),
-        can_undo=state.player_turn and can_undo(state),        
+        can_undo=state.player_turn and can_undo(state),
     )
 
 

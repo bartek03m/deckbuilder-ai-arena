@@ -3,9 +3,11 @@ from salon.engine.state import BattleResult, BattleState, RowCard, GameCard
 from salon.cards import Tab, Color
 from salon.engine.battle import TURN_DRAW
 
+
 def matching_tabs(previous: RowCard, card: GameCard) -> list[Tab]:
     colors = card.instance.card.colors                          # card can have multiple colors
     return [tab for tab in previous.card.instance.tabs if tab.color in colors]
+
 
 def legal_actions(state: BattleState) ->list[Action]:
     if state.result != BattleResult.ONGOING:
@@ -30,6 +32,7 @@ def legal_actions(state: BattleState) ->list[Action]:
     actions.append(EndTurn())
     return actions
 
+
 def play_preview(state: BattleState, action: PlayCard) ->tuple[int, Tab | None]: # int -> cost
     card = next((c for c in state.active_side.hand if c.uid==action.card_uid), None)
     
@@ -48,6 +51,7 @@ def play_preview(state: BattleState, action: PlayCard) ->tuple[int, Tab | None]:
         else:
             tab = next(t for t in tabs if t.color == action.tab_color)
         return max(0,cost - 1), tab
+
 
 def attack_totals(row: list[RowCard]) -> tuple[int, int, int]: #damage, shield, draw
     damage = shield = 0
@@ -69,7 +73,9 @@ def attack_totals(row: list[RowCard]) -> tuple[int, int, int]: #damage, shield, 
                 draw += tab.value
     return damage, shield, draw
 
+
 def can_undo(state: BattleState) -> bool:
+    """True when the last card in the row can be taken back: the row is not empty and the battle goes on."""
     if state.result == BattleResult.ONGOING:
         return bool(state.row)
     return False
