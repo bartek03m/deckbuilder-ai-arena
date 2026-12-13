@@ -324,7 +324,7 @@ def rejection_state(for_player: bool) -> BattleState:
     side.discard = [_card(DISCARD_UID, RED_CARD)]
     state.inactive_side.hand = [_card(OPPONENT_UID, RED_CARD)]
     row_tabs = (Tab(Color.RED, 1), Tab(Color.GREEN, 2))
-    state.row = [RowCard(_card(ROW_UID, RED_CARD, row_tabs))]
+    state.row = [RowCard(_card(ROW_UID, RED_CARD, row_tabs), paid=1, hand_index=0)]
     return state
 
 

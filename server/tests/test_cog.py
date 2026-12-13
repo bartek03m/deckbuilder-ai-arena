@@ -86,7 +86,7 @@ def _force_connect_chance(state):
     cards = load_cards()
     strike = GameCard(1000, CardInstance(cards["strike"], (Tab(Color.GREEN, 2),)))
     block = GameCard(1001, CardInstance(cards["block"], ()))
-    state.row = [RowCard(strike)]
+    state.row = [RowCard(strike, paid=1, hand_index=0)]
     state.player.hand.append(block)
 
 @given(st.integers())

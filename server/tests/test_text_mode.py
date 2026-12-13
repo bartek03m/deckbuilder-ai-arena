@@ -31,6 +31,7 @@ from salon.engine.events import (
     ShieldChanged,
     TabActivated,
     TurnStarted,
+    CardReturned,
 )
 from salon.engine.observation import observe
 from salon.engine.rules import legal_actions
@@ -366,7 +367,7 @@ def build_two_tab_state(card_cost: int) -> BattleState:
         state.player.hand[1].instance.card, colors=(Color.RED, Color.GREEN), cost=card_cost
     )
     hand_card = GameCard(uid=900, instance=CardInstance(card=two_color_card, tabs=()))
-    state.row = [RowCard(card=GameCard(uid=901, instance=previous_instance), connected=False)]
+    state.row = [RowCard(card=GameCard(uid=901, instance=previous_instance), paid=1, hand_index=0, connected=False)]
     state.player.hand = [hand_card]
     state.player.energy = 5
     return state
@@ -444,6 +445,7 @@ def sample_events() -> list[Event]:
         CardsDiscarded(True, (1, 2, 3)),
         TurnStarted(False, 10),
         BattleEnded(BattleResult.WON),
+        CardReturned(True, card, 2, 3),
     ]
 
 
