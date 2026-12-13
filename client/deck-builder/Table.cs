@@ -53,6 +53,21 @@ public partial class Table : Control
 	private HBoxContainer _playerHandContainer;
 	private HBoxContainer _enemyHandContainer;
 	private HBoxContainer _rowContainer;
+	
+	// TURN PREVIEW
+	private Label _damagePreviewLabel;
+	private Label _shieldPreviewLabel;
+	private Label _drawPreviewLabel;
+
+	// PLAY OPTIONS
+	private readonly List<PlayOption> _playOptions = new();
+	private Label _dropHintLabel;
+	private const float DropHintWidth = 320f;
+	private const float DropHintGap = 8f;
+	private static readonly Godot.Color DropHintOk = new("ffffff");
+	private static readonly Godot.Color DropHintBlocked = new("ff6b6b");
+
+	private enum DropTarget {None, NewChain, Connect }
 
 	// SESSION
 	private IGameService _service;
@@ -99,6 +114,10 @@ public partial class Table : Control
 		_playerHandContainer = GetNode<HBoxContainer>("BottomBar/PlayerHand");
 		_enemyHandContainer  = GetNode<HBoxContainer>("TopBar/EnemyHand");
 		_rowContainer        = GetNode<HBoxContainer>("MiddleArea/RowContainer");
+		_damagePreviewLabel  = GetNode<Label>("BottomBar/TurnPreview/PreviewVBox/DamagePreviewLabel");
+		_shieldPreviewLabel  = GetNode<Label>("BottomBar/TurnPreview/PreviewVBox/ShieldPreviewLabel");
+		_drawPreviewLabel    = GetNode<Label>("BottomBar/TurnPreview/PreviewVBox/DrawPreviewLabel");
+		_dropHintLabel = CreateDropHintLabel();
 
 		_events = new EventQueue(PlayEventAsync, UpdateState);
 		_events.Idle += RefreshInput;
@@ -132,27 +151,96 @@ public partial class Table : Control
 	// Player input
 	// drop on the last card in the row = connect it; drop anywhere else on the row = start a new chain
 	//click = play without a connection
-	private async void OnHandCardClicked(int cardUid) => await TryPlayCardAsync(cardUid, false);
+	private async void OnHandCardClicked(int cardUid)
+	{
+		var option = FindPlayOption(cardUid, connect: false);
+		if (option != null)
+			await TryPlayCardAsync(option);
+		else
+			ReturnCardsToHand();
+	}
 
 	private async void OnHandCardDropped(int cardUid, Vector2 globalPosition)
 	{
-		var mouse = GetGlobalMousePosition();
-		if (!_rowContainer.GetGlobalRect().HasPoint(mouse))
+		_dropHintLabel.Visible = false;
+		var target = GetDropTarget(GetGlobalMousePosition());
+		var option = target == DropTarget.None ? null : FindPlayOption(cardUid, target == DropTarget.Connect);
+		if(option == null)
 		{
 			ReturnCardsToHand();
 			return;
 		}
 
-		var lastInRow = _rowContainer.GetChildren().OfType<Card>().LastOrDefault();
-		bool connect = lastInRow != null && lastInRow.GetGlobalRect().HasPoint(mouse);
-		await TryPlayCardAsync(cardUid, connect);
+		await TryPlayCardAsync(option);
 	}
 
-	private async Task TryPlayCardAsync(int cardUid, bool connect)
+	private async Task TryPlayCardAsync(PlayOption option)
 	{
-		bool played = await RunRequestAsync(() => _service.PlayCardAsync(_sessionId, cardUid, connect));
-		if (!played)
+		bool played = await RunRequestAsync(() => _service.PlayCardAsync(_sessionId, option.CardUid, option.Connect, option.TabColor));
+		if(!played)
 			ReturnCardsToHand();
+	}
+
+	private DropTarget GetDropTarget(Vector2 mouse)
+	{
+		if(!_rowContainer.GetGlobalRect().HasPoint(mouse))
+			return DropTarget.None;
+
+			var last = LastRowCard();
+			return last != null && last.GetGlobalRect().HasPoint(mouse) ? DropTarget.Connect : DropTarget.NewChain;
+	}
+
+	private Card LastRowCard() => _rowContainer.GetChildren().OfType<Card>().LastOrDefault();
+
+	// until F14 (S5) first option from the server is used, later player will be able to choose which tab to use
+	private PlayOption FindPlayOption(int cardUid, bool connect) => _playOptions.FirstOrDefault(o => o.CardUid == cardUid && o.Connect == connect);
+
+	// DROP HINT
+	public override void _Process(double delta) => UpdateDropHint();
+
+	private void UpdateDropHint()
+	{
+		var dragged = _playerHandContainer.GetChildren().OfType<Card>().FirstOrDefault(c => c.IsDragging);
+		var target = dragged != null && CanAct ? GetDropTarget(GetGlobalMousePosition()) : DropTarget.None;
+		if (target == DropTarget.None)
+		{
+			_dropHintLabel.Visible = false;
+			return;
+		}
+
+		var option = FindPlayOption(dragged.CardUid, target == DropTarget.Connect);
+		_dropHintLabel.Text = DropHintText(option);
+		_dropHintLabel.SelfModulate = option != null ? DropHintOk : DropHintBlocked;
+
+		Control anchor = target == DropTarget.Connect ? LastRowCard() : dragged;
+		_dropHintLabel.GlobalPosition = anchor.GlobalPosition + new Vector2((anchor.Size.X - DropHintWidth) / 2, -_dropHintLabel.Size.Y - DropHintGap);
+		_dropHintLabel.Visible = true;
+	}
+
+	private static string DropHintText(PlayOption option)
+	{
+		if(option == null)
+			return "Cannot play here";
+		return option.Connect ? $"Connects: {option.TabColor} +{option.TabValue}, cost {option.Cost}" : $"New chain, cost {option.Cost}";
+	}
+
+	private Label CreateDropHintLabel()
+	{
+		var label = new Label
+		{
+			Visible = false,
+			MouseFilter = MouseFilterEnum.Ignore,
+			HorizontalAlignment = HorizontalAlignment.Center,
+			CustomMinimumSize = new Vector2(DropHintWidth, 0),
+		};
+		label.AddThemeFontSizeOverride("font_size", 18);
+		label.AddThemeColorOverride("font_color", Godot.Colors.White);
+		label.AddThemeConstantOverride("outline_size", 6);
+		label.AddThemeColorOverride("font_outline_color", Godot.Colors.Black);
+		AddChild(label);
+		return label;
+		
+
 	}
 
 	// Attack. the server resolver the row and plays automaton turn (EndTurn).
@@ -192,7 +280,11 @@ public partial class Table : Control
 		bool canAct = CanAct;
 		_attackButton.Disabled = !canAct;
 		foreach(var card in _playerHandContainer.GetChildren().OfType<Card>())
-			card.MouseFilter = canAct ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+		{
+			bool playable = _playOptions.Any(o => o.CardUid == card.CardUid);
+			card.SetPlayable(playable);
+			card.MouseFilter = canAct && playable ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+		}
 	}
 
 	// UPDATE STATE
@@ -201,7 +293,10 @@ public partial class Table : Control
 		if (state == null) return;
 
 		_battleOver = state.Result != BattleResult.Ongoing;
+		_playOptions.Clear();
+		_playOptions.AddRange(state.PlayOptions);
 		UpdateStats(state);
+		UpdateRowPreview(state.RowPreview);
 		UpdateCards(state);
 		RefreshInput();
 
@@ -405,6 +500,17 @@ public partial class Table : Control
 		_enemyNameLabel.Text    = "Bot";
 		_enemyEnergyLabel.Text = $"Energy: {state.Enemy.Energy}";
 		_enemyMaxHp  = state.Enemy.MaxHp;
+	}
+
+	// Server sums the row, the client only shows numbers
+	// Draw is the count before the hand limit. Empty row shows "Draw: 3"
+	private void UpdateRowPreview(RowPreview preview)
+	{
+		if(preview == null) return;
+
+		_damagePreviewLabel.Text = $"Damage: {preview.Damage}";
+		_shieldPreviewLabel.Text = $"Shield: {preview.Shield}";
+		_drawPreviewLabel.Text = $"Draw: {preview.Draw}";
 	}
 
 	private void UpdateCards(BattleState state) { 
