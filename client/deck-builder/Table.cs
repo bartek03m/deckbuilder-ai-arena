@@ -519,15 +519,9 @@ public partial class Table : Control
 		ClearContainer(_rowContainer);
 
 		// PLAYER HAND
-		foreach (var c in state.Hand) {
-			var cardInstance = CardScene.Instantiate<Card>();
-			_playerHandContainer.AddChild(cardInstance);
-			cardInstance.SetCardData(c);
-			cardInstance.SizeFlagsVertical = SizeFlags.ShrinkEnd;
-			cardInstance.CardClicked += OnHandCardClicked;
-			cardInstance.CardDropped += OnHandCardDropped;
-		}
-
+		foreach (var c in state.Hand)
+			AddHandCard(c);
+		
 		// ENEMY HAND
 		foreach (var b in state.EnemyHand) {
 			AddEnemyCardBack(b);
@@ -541,6 +535,17 @@ public partial class Table : Control
 		{
 			AddRowCard(c);
 		}
+	}
+
+		private Card AddHandCard(ProtoCard data)
+	{
+		var cardInstance = CardScene.Instantiate<Card>();
+		_playerHandContainer.AddChild(cardInstance);
+		cardInstance.SetCardData(data);
+		cardInstance.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+		cardInstance.CardClicked += OnHandCardClicked;
+		cardInstance.CardDropped += OnHandCardDropped;
+		return cardInstance;
 	}
 
 	private void OnCardsDrawn(CardsDrawn drawn)
