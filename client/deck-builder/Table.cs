@@ -91,7 +91,10 @@ public partial class Table : Control
 	//From the last state: the server allows taking back the last card in row
 	private bool _canUndo;
 
-	// _Ready 
+	//Player always start game
+	private bool _isPlayerTurn = true;
+
+	// Ready
 	public override async void _Ready()
 	{
 		CardScene ??= GD.Load<PackedScene>("res://card.tscn");
@@ -259,11 +262,9 @@ public partial class Table : Control
 		label.AddThemeColorOverride("font_outline_color", Godot.Colors.Black);
 		AddChild(label);
 		return label;
-		
-
 	}
 
-	// Attack. the server resolver the row and plays automaton turn (EndTurn).
+	// Attack. the server resolver the row and plays enemy turn (EndTurn).
 	private async void OnAttackPressed() => await RunRequestAsync(() => _service.EndTurnAsync(_sessionId));
 
 	private async Task<bool> RunRequestAsync(Func<Task<TurnResult>> request)
@@ -296,7 +297,7 @@ public partial class Table : Control
 	// A dragged card stays where it was dropped; sorting puts every card back to its place in a row.
 	private void ReturnCardsToHand() => _playerHandContainer.QueueSort();
 
-	// locks or unlocks the attack button and the cards in hadn
+	// locks or unlocks the attack button and the cards in hand
 	private void RefreshInput()
 	{
 		bool canAct = CanAct;
@@ -304,7 +305,7 @@ public partial class Table : Control
 		foreach(var card in _playerHandContainer.GetChildren().OfType<Card>())
 		{
 			bool playable = _playOptions.Any(o => o.CardUid == card.CardUid);
-			card.SetPlayable(playable);
+			card.SetPlayable(_isPlayerTurn && playable);
 			card.MouseFilter = canAct && playable ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
 		}
 		// only the last card in the row reacts to the mouse, and only when undo is allowed
@@ -387,6 +388,10 @@ public partial class Table : Control
 				break;
 			case ProtoEvent.KindOneofCase.CardReturned:
 				OnCardReturned(e.CardReturned);
+				break;
+			case ProtoEvent.KindOneofCase.TurnStarted:
+				_isPlayerTurn = e.TurnStarted.Player;
+				SetRoundLabel(e.TurnStarted.Round, _isPlayerTurn);
 				break;
 		}
 
@@ -537,7 +542,7 @@ public partial class Table : Control
 		_discardPileButton.Text = $"Discard\n({state.Player.DiscardCount})";
 
 		// ROUND
-		_roundLabel.Text        = $"Round {state.Round}";
+		SetRoundLabel(state.Round, _isPlayerTurn);
 
 		// ENEMY STATS
 		_enemyHpLabel.Text      = $"HP: {state.Enemy.Hp} / {state.Enemy.MaxHp}";
@@ -582,7 +587,7 @@ public partial class Table : Control
 		}
 	}
 
-		private Card AddHandCard(ProtoCard data)
+	private Card AddHandCard(ProtoCard data)
 	{
 		var cardInstance = CardScene.Instantiate<Card>();
 		_playerHandContainer.AddChild(cardInstance);
@@ -590,12 +595,17 @@ public partial class Table : Control
 		cardInstance.SizeFlagsVertical = SizeFlags.ShrinkEnd;
 		cardInstance.CardClicked += OnHandCardClicked;
 		cardInstance.CardDropped += OnHandCardDropped;
+		cardInstance.SetPlayable(CanAct);
+		cardInstance.MouseFilter = CanAct ? Control.MouseFilterEnum.Stop : Control.MouseFilterEnum.Ignore;
 		return cardInstance;
 	}
 
 	private void OnCardsDrawn(CardsDrawn drawn)
 	{
-		if (drawn.Player) return;
+		if (drawn.Player) {
+			foreach (var card in drawn.Cards)
+				AddHandCard(card);
+		}
 
 		foreach (var back in drawn.Backs)
 			AddEnemyCardBack(back);
@@ -647,5 +657,10 @@ public partial class Table : Control
 		}
 
 		await Task.WhenAll(tasks);
+	}
+
+	private void SetRoundLabel(int round, bool playerTurn) {
+		_roundLabel.Text = $"Round {round}\n{(playerTurn ? "Your turn" : "Enemy turn")}";
+		_roundLabel.Modulate = playerTurn ? new Godot.Color("ffffff") : new Godot.Color("#a11c1cff");
 	}
 }
