@@ -210,7 +210,11 @@ public partial class Table : Control
 		bool canAct = CanAct;
 		_attackButton.Disabled = !canAct;
 		foreach(var card in _playerHandContainer.GetChildren().OfType<Card>())
-			card.MouseFilter = canAct ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+		{
+			bool playable = _playOptions.Any(o => o.CardUid == card.CardUid);
+			card.SetPlayable(playable);
+			card.MouseFilter = canAct && playable ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+		}
 	}
 
 	// UPDATE STATE
