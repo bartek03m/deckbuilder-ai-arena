@@ -150,29 +150,48 @@ public partial class Table : Control
 	// Player input
 	// drop on the last card in the row = connect it; drop anywhere else on the row = start a new chain
 	//click = play without a connection
-	private async void OnHandCardClicked(int cardUid) => await TryPlayCardAsync(cardUid, false);
+	private async void OnHandCardClicked(int cardUid)
+	{
+		var option = FindPlayOption(cardUid, connect: false);
+		if (option != null)
+			await TryPlayCardAsync(option);
+		else
+			ReturnCardsToHand();
+	}
 
 	private async void OnHandCardDropped(int cardUid, Vector2 globalPosition)
 	{
-		var mouse = GetGlobalMousePosition();
-		if (!_rowContainer.GetGlobalRect().HasPoint(mouse))
+		var target = GetDropTarget(GetGlobalMousePosition());
+		var option = target == DropTarget.None ? null : FindPlayOption(cardUid, target == DropTarget.Connect);
+		if(option == null)
 		{
 			ReturnCardsToHand();
 			return;
 		}
 
-		var lastInRow = _rowContainer.GetChildren().OfType<Card>().LastOrDefault();
-		bool connect = lastInRow != null && lastInRow.GetGlobalRect().HasPoint(mouse);
-		await TryPlayCardAsync(cardUid, connect);
+		await TryPlayCardAsync(option);
 	}
 
-	private async Task TryPlayCardAsync(int cardUid, bool connect)
+	private async Task TryPlayCardAsync(PlayOption option)
 	{
-		bool played = await RunRequestAsync(() => _service.PlayCardAsync(_sessionId, cardUid, connect));
-		if (!played)
+		bool played = await RunRequestAsync(() => _service.PlayCardAsync(_sessionId, option.CardUid, option.Connect, option.TabColor));
+		if(!played)
 			ReturnCardsToHand();
 	}
 
+	private DropTarget GetDropTarget(Vector2 mouse)
+	{
+		if(!_rowContainer.GetGlobalRect().HasPoint(mouse))
+			return DropTarget.None;
+
+			var last = LastRowCard();
+			return last != null && last.GetGlobalRect().HasPoint(mouse) ? DropTarget.Connect : DropTarget.NewChain;
+	}
+
+	private Card LastRowCard() => _rowContainer.GetChildren().OfType<Card>().LastOrDefault();
+
+	// until F14 (S5) first option from the server is used, later player will be able to choose which tab to use
+	private PlayOption FindPlayOption(int cardUid, bool connect) => _playOptions.FirstOrDefault(o => o.CardUid == cardUid && o.Connect == connect);
 	// Attack. the server resolver the row and plays automaton turn (EndTurn).
 	private async void OnAttackPressed() => await RunRequestAsync(() => _service.EndTurnAsync(_sessionId));
 
