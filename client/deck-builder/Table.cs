@@ -53,6 +53,21 @@ public partial class Table : Control
 	private HBoxContainer _playerHandContainer;
 	private HBoxContainer _enemyHandContainer;
 	private HBoxContainer _rowContainer;
+	
+	// TURN PREVIEW
+	private Label _damagePreviewLabel;
+	private Label _shieldPreviewLabel;
+	private Label _drawPreviewLabel;
+
+	// PLAY OPTIONS
+	private readonly List<PlayOption> _playOptions = new();
+	private Label _dropHintLabel;
+	private const float DropHintWidth = 320f;
+	private const float DropHintGap = 8f;
+	private static readonly Godot.Color DropHintOk = new("ffffff");
+	private static readonly Godot.Color DropHintBlocked = new("ff6b6b");
+
+	private enum DropTarget {None, NewChain, Connect }
 
 	// SESSION
 	private IGameService _service;
@@ -99,6 +114,9 @@ public partial class Table : Control
 		_playerHandContainer = GetNode<HBoxContainer>("BottomBar/PlayerHand");
 		_enemyHandContainer  = GetNode<HBoxContainer>("TopBar/EnemyHand");
 		_rowContainer        = GetNode<HBoxContainer>("MiddleArea/RowContainer");
+		_damagePreviewLabel	= GetNode<Label>("BottomBar/TurnPreview/PreviewBox/DamagePreviewLabel");
+		_shieldPreviewLabel	= GetNode<Label>("BottomBar/TurnPreview/PreviewBox/ShieldPreviewLabel");
+		_drawPreviewLabel	= GetNode<Label>("BottomBar/TurnPreview/PreviewBox/DrawPreviewLabel");
 
 		_events = new EventQueue(PlayEventAsync, UpdateState);
 		_events.Idle += RefreshInput;
@@ -201,6 +219,8 @@ public partial class Table : Control
 		if (state == null) return;
 
 		_battleOver = state.Result != BattleResult.Ongoing;
+		_playOptions.Clear();
+		_playOptions.AddRange(state.PlayOptions);
 		UpdateStats(state);
 		UpdateCards(state);
 		RefreshInput();
@@ -402,6 +422,17 @@ public partial class Table : Control
 		_enemyNameLabel.Text    = "Bot";
 		_enemyEnergyLabel.Text = $"Energy: {state.Enemy.Energy}";
 		_enemyMaxHp  = state.Enemy.MaxHp;
+	}
+
+	// Server sums the row, the client only shows numbers
+	// Draw is the count before the hand limit. Empty row shows "Draw: 3"
+	private void UpdateRowPreview(RowPreview preview)
+	{
+		if(preview == null) return;
+
+		_damagePreviewLabel.Text = $"Damage: {preview.Damage}";
+		_shieldPreviewLabel.Text = $"Shield: {preview.Shield}";
+		_drawPreviewLabel.Text = $"Draw: {preview.Draw}";
 	}
 
 	private void UpdateCards(BattleState state) { 
