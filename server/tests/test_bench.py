@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from battle_strategies import snapshot
@@ -144,7 +146,9 @@ def test_main_passes_the_counts_and_the_seed_on(
         recorded_seeds.append(seed)
         return record_battle(seed)
 
-    def remember_arena(name_a: str, name_b: str, games: int, seed: int) -> ArenaReport:
+    def remember_arena(
+        name_a: str, name_b: str, games: int, seed: int, log_dir: Path | None = None
+    ) -> ArenaReport:
         """Remember the arena arguments and play the battles with the real arena."""
         arena_calls.append((name_a, name_b, games, seed))
         return run_arena(name_a, name_b, games, seed)
@@ -168,3 +172,16 @@ def test_main_rejects_a_count_below_one(flag: str, capsys: pytest.CaptureFixture
         main([flag, "0"])
     assert exit_info.value.code == 2
     assert "must be greater than 0" in capsys.readouterr().err
+
+
+def test_log_dir_saves_the_timed_battles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--log-dir saves one file per timed battle; without it nothing is written."""
+    monkeypatch.chdir(tmp_path)
+    argv = ["--copies", "1", "--applies", "1", "--battles", "3"]
+    main(argv)
+    assert list(tmp_path.iterdir()) == []
+    main(argv + ["--log-dir", "logs"])
+    assert len(list((tmp_path / "logs").iterdir())) == 3
+    assert "Cog-Cog battles" in capsys.readouterr().out

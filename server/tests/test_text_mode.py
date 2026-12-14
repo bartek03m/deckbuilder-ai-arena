@@ -2,6 +2,7 @@
 
 import copy
 import io
+import json
 import re
 import sys
 from collections.abc import Callable
@@ -37,6 +38,7 @@ from salon.engine.observation import observe
 from salon.engine.rules import legal_actions
 from salon.engine.state import BattleResult, BattleState, DamageSource, GameCard, RowCard
 from salon.engine.turn import automaton_turn
+from salon.game_log import replay
 from salon.grpc_server import servicer as servicer_module
 from salon.grpc_server.servicer import Game
 from salon.text_mode import (
@@ -1031,3 +1033,27 @@ def test_keyboard_interrupt_while_reading_input_returns_130(
     assert "Traceback" not in captured.out + captured.err
 
 
+@pytest.mark.parametrize("argv", [["--seed", "4"], ["--watch", "--seed", "4"]])
+def test_log_dir_saves_a_replayable_battle(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+    argv: list[str],
+) -> None:
+    """--log-dir saves a played or watched battle to its end and does not change the text."""
+    answers = "1\n" * 1000
+    monkeypatch.setattr("sys.stdin", io.StringIO(answers))
+    main(argv)
+    plain_text = capsys.readouterr().out
+    monkeypatch.setattr("sys.stdin", io.StringIO(answers))
+    main(argv + ["--log-dir", str(tmp_path / "logs")])
+    assert capsys.readouterr().out == plain_text
+    path = next((tmp_path / "logs").iterdir())
+    last_line = json.loads(path.read_text(encoding="utf-8").splitlines()[-1])
+    state = replay(path)
+    assert state.result != BattleResult.ONGOING
+    assert last_line == {
+        "type": "battle_end",
+        "result": state.result.value,
+        "rounds": state.round,
+    }

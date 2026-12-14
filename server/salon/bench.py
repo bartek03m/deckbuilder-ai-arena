@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
 from salon.arena import ARENA_HP, DECK_ID, MAX_ROUNDS, positive_int, run_arena
 from salon.automata.interface import Action
@@ -82,17 +83,23 @@ def measure_applies(steps: list[Step], count: int) -> Measurement:
     return Measurement("apply calls", count, time.perf_counter() - start)
 
 
-def measure_battles(count: int, seed: int) -> Measurement:
-    """Time `count` whole Cog-Cog battles played by the arena."""
+def measure_battles(count: int, seed: int, log_dir: Path | None = None) -> Measurement:
+    """Time `count` whole Cog-Cog battles played by the arena.
+
+    With `log_dir` the battles are saved there, so the time includes writing the logs.
+    """
     start = time.perf_counter()
-    run_arena(AUTOMATON, AUTOMATON, count, seed)
+    run_arena(AUTOMATON, AUTOMATON, count, seed, log_dir=log_dir)
     return Measurement("Cog-Cog battles", count, time.perf_counter() - start)
 
 
-def run_bench(copies: int, applies: int, battles: int, seed: int) -> list[Measurement]:
+def run_bench(
+    copies: int, applies: int, battles: int, seed: int, log_dir: Path | None = None
+) -> list[Measurement]:
     """Measure state copies, apply calls and Cog-Cog battles.
 
     The same counts and seed always do the same work, so runs on one machine can be compared.
+    `log_dir` only affects the battles, see `measure_battles`.
 
     Raises:
         ValueError: If a count is not greater than zero.
@@ -105,7 +112,7 @@ def run_bench(copies: int, applies: int, battles: int, seed: int) -> list[Measur
     return [
         measure_copies(states, copies),
         measure_applies(steps, applies),
-        measure_battles(battles, seed),
+        measure_battles(battles, seed, log_dir),
     ]
 
 
@@ -138,13 +145,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--seed", type=int, default=0, help="seed of the recorded battle and of the battles"
     )
+    parser.add_argument(
+        "--log-dir",
+        type=Path,
+        help="save the timed battles as JSONL in this folder; their time then includes writing",
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     """Run the benchmark from the command line and return the process exit code."""
     args = build_parser().parse_args(argv)
-    measurements = run_bench(args.copies, args.applies, args.battles, args.seed)
+    measurements = run_bench(args.copies, args.applies, args.battles, args.seed, args.log_dir)
     print(format_report(measurements, args.seed))
     return 0
 

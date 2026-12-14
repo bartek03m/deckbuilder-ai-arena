@@ -3,6 +3,7 @@
 Run from the server folder with `python -m salon.text_mode --automaton cog --seed 7`.
 Add `--watch` to let two automata play each other and `--debug` to print the full state.
 `--player-hp` and `--enemy-hp` set the starting HP of each side.
+`--log-dir` saves the battle as a JSONL file in the given folder.
 Colors are ANSI escape codes added around the text labels; `--no-color` turns them off.
 This module never imports gRPC code. It only formats text and calls the engine.
 """
@@ -14,7 +15,10 @@ import ctypes
 import os
 import random
 import sys
+import uuid
 from collections.abc import Callable, Iterable
+from contextlib import AbstractContextManager, nullcontext
+from pathlib import Path
 
 from salon.arena import positive_int
 from salon.automata.interface import Action, EndTurn, PlayCard
@@ -35,9 +39,11 @@ from salon.engine.events import (
     TurnStarted,
     CardReturned,
 )
+from salon.engine.observation import observe
 from salon.engine.rules import legal_actions, play_preview
 from salon.engine.state import BattleResult, BattleState, DamageSource, GameCard, SideState
 from salon.engine.turn import automaton_turn
+from salon.game_log import HUMAN_NAME, GameLog, LoggedSide
 
 DECK_ID = "starter"
 PLAYER_HP = 50
@@ -273,6 +279,21 @@ def new_battle(seed: int, player_hp: int = PLAYER_HP, enemy_hp: int = ENEMY_HP) 
     return create_battle(seed, load_deck(DECK_ID), load_deck(DECK_ID), player_hp=player_hp, enemy_hp=enemy_hp)
 
 
+def _open_log(
+    log_dir: Path | None, automaton_name: str, seed: int, player: LoggedSide, enemy: LoggedSide
+) -> AbstractContextManager[GameLog | None]:
+    """Start a log file for a new battle; without `log_dir` the context gives None.
+
+    A person can play the same seed differently every time, so the name ends with a random part.
+    """
+    if log_dir is None:
+        return nullcontext()
+    unique = uuid.uuid4().hex[:8]
+    log = GameLog(log_dir / f"text_{automaton_name}_seed{seed}_{unique}.jsonl")
+    log.write_start(seed, player, enemy)
+    return log
+
+
 def _parse_choice(text: str, count: int) -> int | None:
     """Return the zero-based index for a typed number from 1 to `count`, else None."""
     if not text.isdecimal() or len(text) > MAX_CHOICE_DIGITS:
@@ -322,30 +343,43 @@ def play(
     color: bool = False,
     player_hp: int = PLAYER_HP,
     enemy_hp: int = ENEMY_HP,
+    log_dir: Path | None = None,
 ) -> BattleResult:
     """Play a battle against an automaton.
 
     `read_line` is called with a prompt string and returns one line (like `input`).
     `color` adds ANSI codes to the printed text and never changes what the automaton sees.
     `player_hp` and `enemy_hp` set the starting health of the two sides.
+    `log_dir` is the folder for the log of this battle, None writes no log.
     Returns the result, which is ONGOING when the player quit or the input ended.
     """
     bot = create_automaton(automaton_name, seed)
     state = new_battle(seed, player_hp, enemy_hp)
     write(f"Seed: {seed}")
     write(f"Battle against {bot.name}. Type a number to act, q to quit.")
-    while state.result == BattleResult.ONGOING:
-        write(format_state(state, debug, color))
-        action = ask_action(state, read_line, write, color)
-        if action is None:
-            write("You left the battle.")
-            return state.result
-        state, events = apply(state, action)
-        _write_events(events, write, color)
-        if state.result == BattleResult.ONGOING and not state.player_turn:
-            write(f"--- {bot.name} plays ---")
-            state, events = automaton_turn(state, bot)
+    player = LoggedSide(HUMAN_NAME, player_hp, load_deck(DECK_ID))
+    enemy = LoggedSide(bot.name, enemy_hp, load_deck(DECK_ID))
+    with _open_log(log_dir, automaton_name, seed, player, enemy) as log:
+        on_action = None
+        if log is not None:
+            on_action = log.write_action
+        while state.result == BattleResult.ONGOING:
+            write(format_state(state, debug, color))
+            action = ask_action(state, read_line, write, color)
+            if action is None:
+                write("You left the battle.")
+                return state.result
+            before = state
+            state, events = apply(before, action)
+            if on_action is not None:
+                on_action(True, observe(before, for_player=True), action, events)
             _write_events(events, write, color)
+            if state.result == BattleResult.ONGOING and not state.player_turn:
+                write(f"--- {bot.name} plays ---")
+                state, events = automaton_turn(state, bot, on_action=on_action)
+                _write_events(events, write, color)
+        if log is not None:
+            log.write_end(state.result, state.round)
     _write_result(state.result, write)
     return state.result
 
@@ -358,11 +392,13 @@ def watch(
     color: bool = False,
     player_hp: int = WATCH_HP,
     enemy_hp: int = WATCH_HP,
+    log_dir: Path | None = None,
 ) -> BattleResult:
     """Let two automata of the same kind play each other, one per side.
 
     Each automaton sees only its own `Observation`. `debug` and `color` change the printed
     text only. `player_hp` and `enemy_hp` set the starting health, equal by default.
+    `log_dir` is the folder for the log of this battle, None writes no log.
     Returns ONGOING if the battle was stopped at MAX_WATCH_ROUNDS.
     """
     enemy_bot = create_automaton(automaton_name, seed)
@@ -370,14 +406,25 @@ def watch(
     state = new_battle(seed, player_hp, enemy_hp)
     write(f"Seed: {seed}")
     write(f"Watching {player_bot.name} (player) against {enemy_bot.name} (enemy).")
-    while state.result == BattleResult.ONGOING and state.round <= MAX_WATCH_ROUNDS:
-        write(format_state(state, debug, color))
-        for_player = state.player_turn
-        bot = enemy_bot
-        if for_player:
-            bot = player_bot
-        state, events = automaton_turn(state, bot, for_player=for_player)
-        _write_events(events, write, color)
+    player = LoggedSide(player_bot.name, player_hp, load_deck(DECK_ID))
+    enemy = LoggedSide(enemy_bot.name, enemy_hp, load_deck(DECK_ID))
+    with _open_log(log_dir, automaton_name, seed, player, enemy) as log:
+        on_action = None
+        if log is not None:
+            on_action = log.write_action
+        while state.result == BattleResult.ONGOING and state.round <= MAX_WATCH_ROUNDS:
+            write(format_state(state, debug, color))
+            for_player = state.player_turn
+            bot = enemy_bot
+            if for_player:
+                bot = player_bot
+            state, events = automaton_turn(state, bot, for_player=for_player, on_action=on_action)
+            _write_events(events, write, color)
+        if log is not None:
+            rounds = state.round
+            if state.result == BattleResult.ONGOING:
+                rounds = MAX_WATCH_ROUNDS
+            log.write_end(state.result, rounds)
     if state.result == BattleResult.ONGOING:
         write(f"Stopped after {MAX_WATCH_ROUNDS} rounds.")
     else:
@@ -408,6 +455,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=f"enemy starting HP (default {ENEMY_HP}, or {WATCH_HP} with --watch)",
     )
+    parser.add_argument("--log-dir", type=Path, help="save the battle as JSONL in this folder")
     return parser
 
 
@@ -465,6 +513,7 @@ def main(argv: list[str] | None = None) -> int:
                 color=color,
                 player_hp=player_hp,
                 enemy_hp=enemy_hp,
+                log_dir=args.log_dir,
             )
         else:
             player_hp = _hp_or_default(args.player_hp, PLAYER_HP)
@@ -476,6 +525,7 @@ def main(argv: list[str] | None = None) -> int:
                 color=color,
                 player_hp=player_hp,
                 enemy_hp=enemy_hp,
+                log_dir=args.log_dir,
             )
     except UnknownAutomatonError as error:
         parser.error(str(error))
