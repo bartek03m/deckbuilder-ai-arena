@@ -265,7 +265,18 @@ public partial class Table : Control
 	}
 
 	// Attack. the server resolver the row and plays enemy turn (EndTurn).
-	private async void OnAttackPressed() => await RunRequestAsync(() => _service.EndTurnAsync(_sessionId));
+	private async void OnAttackPressed() 
+	{
+		if (!CanAct) return;
+
+		_isPlayerTurn = false;
+		bool ended = await RunRequestAsync(() => _service.EndTurnAsync(_sessionId));
+		if (!ended)
+		{
+			_isPlayerTurn = true;
+			RefreshInput();
+		}
+	}
 
 	private async Task<bool> RunRequestAsync(Func<Task<TurnResult>> request)
 	{
@@ -304,15 +315,17 @@ public partial class Table : Control
 		_attackButton.Disabled = !canAct;
 		foreach(var card in _playerHandContainer.GetChildren().OfType<Card>())
 		{
-			bool playable = _playOptions.Any(o => o.CardUid == card.CardUid);
-			card.SetPlayable(_isPlayerTurn && playable);
-			card.MouseFilter = canAct && playable ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+			bool playable = IsCardPlayable(card.CardUid);
+			card.SetPlayable(playable);
+			card.MouseFilter = canAct && playable ? MouseFilterEnum.Stop: MouseFilterEnum.Ignore;
 		}
 		// only the last card in the row reacts to the mouse, and only when undo is allowed
 		var lastRowCard = LastRowCard();
 		foreach (var card in _rowContainer.GetChildren().OfType<Card>())
 			card.MouseFilter = canAct && _canUndo && card == lastRowCard ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
 	}
+
+	private bool IsCardPlayable(int cardUid) => _isPlayerTurn && _playOptions.Any(o => o.CardUid == cardUid);
 
 	// UPDATE STATE
 	public void UpdateState(BattleState state)
@@ -391,6 +404,8 @@ public partial class Table : Control
 				break;
 			case ProtoEvent.KindOneofCase.TurnStarted:
 				_isPlayerTurn = e.TurnStarted.Player;
+				_playOptions.Clear();
+				RefreshInput();
 				SetRoundLabel(e.TurnStarted.Round, _isPlayerTurn);
 				break;
 		}
@@ -595,8 +610,9 @@ public partial class Table : Control
 		cardInstance.SizeFlagsVertical = SizeFlags.ShrinkEnd;
 		cardInstance.CardClicked += OnHandCardClicked;
 		cardInstance.CardDropped += OnHandCardDropped;
-		cardInstance.SetPlayable(CanAct);
-		cardInstance.MouseFilter = CanAct ? Control.MouseFilterEnum.Stop : Control.MouseFilterEnum.Ignore;
+		bool playable = IsCardPlayable(data.Uid);
+		cardInstance.SetPlayable(playable);
+		cardInstance.MouseFilter = CanAct && playable ? Control.MouseFilterEnum.Stop : Control.MouseFilterEnum.Ignore;
 		return cardInstance;
 	}
 
