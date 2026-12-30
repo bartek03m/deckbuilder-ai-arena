@@ -36,7 +36,6 @@ public partial class Card : ColorRect
 	private static readonly Godot.Color DisabledTint = new(0.45f, 0.45f, 0.45f, 1f); // gray tint for a card that is not playable
 
 	//UNDO HINT
-	private const string UndoTooltip = "Click to take back";
 	private static readonly Godot.Color UndoGlow = new(1f, 1f, 1f, 0.15f);
 	private static readonly Godot.Color UndoBorder = new("ffe08a");
 	private bool _canTakeBack;
@@ -179,6 +178,11 @@ public partial class Card : ColorRect
 	/// </summary>
 	public bool IsDragging => _isDragging;
 
+	///<summary>
+	/// Treu while the undo highlight is visible.
+	/// </summary>
+	public bool IsUndoHighlighted => _undoHighlighted;
+
 	/// <summary>
 	/// Greys the card when server sent no play option for it
 	/// </summary>
@@ -201,14 +205,13 @@ public partial class Card : ColorRect
 	public void SetCanTakeBack(bool canTakeBack)
 	{
 		_canTakeBack = canTakeBack;
-		TooltipText = canTakeBack ? UndoTooltip : "";
 		UpdateUndoHighlight();
 	}
 
 	private void UpdateUndoHighlight()
 	{
 		bool highlited = _canTakeBack && !Input.IsMouseButtonPressed(MouseButton.Left) && GetGlobalRect().HasPoint(GetGlobalMousePosition());
-		if(_undoHighlighted == _undoHighlighted)
+		if( highlited == _undoHighlighted)
 		return;
 
 		_undoHighlighted = highlited;
