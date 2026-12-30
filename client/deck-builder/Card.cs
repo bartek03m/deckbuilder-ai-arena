@@ -35,6 +35,12 @@ public partial class Card : ColorRect
 	private Vector2 _pressPosition; // mouse position when clicked, to distinguish click from drag
 	private static readonly Godot.Color DisabledTint = new(0.45f, 0.45f, 0.45f, 1f); // gray tint for a card that is not playable
 
+	//UNDO HINT
+	private static readonly Godot.Color UndoGlow = new(1f, 1f, 1f, 0.15f);
+	private static readonly Godot.Color UndoBorder = new("ffe08a");
+	private bool _canTakeBack;
+	private bool _undoHighlighted;
+
 	// COLOR PALETTE	
 	// CardColors — card background color
 	// TabColors  — tab color
@@ -75,6 +81,8 @@ public partial class Card : ColorRect
 		{
 			GlobalPosition = GetGlobalMousePosition() - _dragOffset;
 		}
+
+		UpdateUndoHighlight();
 	}
 
 	public override void _GuiInput(InputEvent @event)
@@ -170,6 +178,11 @@ public partial class Card : ColorRect
 	/// </summary>
 	public bool IsDragging => _isDragging;
 
+	///<summary>
+	/// Treu while the undo highlight is visible.
+	/// </summary>
+	public bool IsUndoHighlighted => _undoHighlighted;
+
 	/// <summary>
 	/// Greys the card when server sent no play option for it
 	/// </summary>
@@ -185,6 +198,25 @@ public partial class Card : ColorRect
 	/// 2 colors -> a 50/50 blend of both colors (dual-colored card)
 	/// </summary>
 	
+	/// <summary>
+	/// Turns the undo hint on or off
+	/// Table decides which card gets it, based on can_undo from the server
+	/// </summary>
+	public void SetCanTakeBack(bool canTakeBack)
+	{
+		_canTakeBack = canTakeBack;
+		UpdateUndoHighlight();
+	}
+
+	private void UpdateUndoHighlight()
+	{
+		bool highlited = _canTakeBack && !Input.IsMouseButtonPressed(MouseButton.Left) && GetGlobalRect().HasPoint(GetGlobalMousePosition());
+		if( highlited == _undoHighlighted)
+		return;
+
+		_undoHighlighted = highlited;
+		QueueRedraw();
+	}
 	public override void _Draw()
 	{
 		if (_currentColors.Count <= 1)
@@ -225,6 +257,12 @@ public partial class Card : ColorRect
 			Vector2 orbCenter = new Vector2(20, 18);
 			DrawCircle(orbCenter, 13, new Godot.Color("f1c40f"));
 			DrawArc(orbCenter, 13, 0, Mathf.Tau, 32, new Godot.Color("#575555"), 2.0f);
+		}
+
+		if(_undoHighlighted)
+		{
+			DrawRect(new Rect2(Vector2.Zero, Size), UndoGlow);
+			DrawRect(new Rect2(1.5f, 1.5f, Size.X - 3, Size.Y - 3), UndoBorder, false, 3.0f);
 		}
 	}
 

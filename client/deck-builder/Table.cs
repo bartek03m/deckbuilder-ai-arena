@@ -64,6 +64,7 @@ public partial class Table : Control
 	private Label _dropHintLabel;
 	private const float DropHintWidth = 320f;
 	private const float DropHintGap = 8f;
+	private const string UndoHintText = "Click to take back";
 	private static readonly Godot.Color DropHintOk = new("ffffff");
 	private static readonly Godot.Color DropHintBlocked = new("ff6b6b");
 
@@ -221,21 +222,30 @@ public partial class Table : Control
 	// DROP HINT
 	public override void _Process(double delta) => UpdateDropHint();
 
-	private void UpdateDropHint()
+		private void UpdateDropHint()
 	{
 		var dragged = _playerHandContainer.GetChildren().OfType<Card>().FirstOrDefault(c => c.IsDragging);
 		var target = dragged != null && CanAct ? GetDropTarget(GetGlobalMousePosition()) : DropTarget.None;
 		if (target == DropTarget.None)
 		{
-			_dropHintLabel.Visible = false;
+			// no card is dragged over the row: show the undo hint when the last card is highlighted
+			var last = LastRowCard();
+			if (last != null && last.IsUndoHighlighted)
+				ShowHint(last, UndoHintText, DropHintOk);
+			else
+				_dropHintLabel.Visible = false;
 			return;
 		}
 
 		var option = FindPlayOption(dragged.CardUid, target == DropTarget.Connect);
-		_dropHintLabel.Text = DropHintText(option);
-		_dropHintLabel.SelfModulate = option != null ? DropHintOk : DropHintBlocked;
-
 		Control anchor = target == DropTarget.Connect ? LastRowCard() : dragged;
+		ShowHint(anchor, DropHintText(option), option != null ? DropHintOk : DropHintBlocked);
+	}
+
+	private void ShowHint(Control anchor, string text, Godot.Color color)
+	{
+		_dropHintLabel.Text = text;
+		_dropHintLabel.SelfModulate = color;
 		_dropHintLabel.GlobalPosition = anchor.GlobalPosition + new Vector2((anchor.Size.X - DropHintWidth) / 2, -_dropHintLabel.Size.Y - DropHintGap);
 		_dropHintLabel.Visible = true;
 	}
@@ -322,7 +332,11 @@ public partial class Table : Control
 		// only the last card in the row reacts to the mouse, and only when undo is allowed
 		var lastRowCard = LastRowCard();
 		foreach (var card in _rowContainer.GetChildren().OfType<Card>())
-			card.MouseFilter = canAct && _canUndo && card == lastRowCard ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+		{
+			bool canTakeBack = canAct && _canUndo && card == lastRowCard;
+			card.MouseFilter = canTakeBack ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+			card.SetCanTakeBack(canTakeBack);
+		}
 	}
 
 	private bool IsCardPlayable(int cardUid) => _isPlayerTurn && _playOptions.Any(o => o.CardUid == cardUid);
